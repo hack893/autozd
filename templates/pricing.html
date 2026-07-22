@@ -1,0 +1,446 @@
+{% extends "base.html" %}
+{% block title %}定价管理 - 自动账单系统{% endblock %}
+{% block content %}
+
+<h1 class="page-title">💰 定价管理</h1>
+
+{% if message %}
+<div class="alert alert-success">{{ message }}</div>
+{% endif %}
+{% if error %}
+<div class="alert alert-danger">{{ error }}</div>
+{% endif %}
+
+<!-- ===== 标签页导航 ===== -->
+<div class="tabs" style="display: flex; gap: 0; margin-bottom: var(--space-lg); border-bottom: 2px solid var(--color-border);">
+  <a href="{{ url_for('pricing.pricing_page', tab='materials') }}"
+     style="padding: 10px 24px; text-decoration: none; font-size: 14px; font-weight: 500;
+            color: {% if tab == 'materials' %}var(--color-primary){% else %}var(--color-text-muted){% endif %};
+            border-bottom: 2px solid {% if tab == 'materials' %}var(--color-primary){% else %}transparent{% endif %};
+            margin-bottom: -2px; transition: color 0.15s;">
+    📦 材料价格
+  </a>
+  <a href="{{ url_for('pricing.pricing_page', tab='processes') }}"
+     style="padding: 10px 24px; text-decoration: none; font-size: 14px; font-weight: 500;
+            color: {% if tab == 'processes' %}var(--color-primary){% else %}var(--color-text-muted){% endif %};
+            border-bottom: 2px solid {% if tab == 'processes' %}var(--color-primary){% else %}transparent{% endif %};
+            margin-bottom: -2px; transition: color 0.15s;">
+    🔧 加工费率
+  </a>
+  <a href="{{ url_for('pricing.pricing_page', tab='preview') }}"
+     style="padding: 10px 24px; text-decoration: none; font-size: 14px; font-weight: 500;
+            color: {% if tab == 'preview' %}var(--color-primary){% else %}var(--color-text-muted){% endif %};
+            border-bottom: 2px solid {% if tab == 'preview' %}var(--color-primary){% else %}transparent{% endif %};
+            margin-bottom: -2px; transition: color 0.15s;">
+    📋 产品预览
+  </a>
+  <a href="{{ url_for('pricing.pricing_page', tab='import') }}"
+     style="padding: 10px 24px; text-decoration: none; font-size: 14px; font-weight: 500;
+            color: {% if tab == 'import' %}var(--color-primary){% else %}var(--color-text-muted){% endif %};
+            border-bottom: 2px solid {% if tab == 'import' %}var(--color-primary){% else %}transparent{% endif %};
+            margin-bottom: -2px; transition: color 0.15s;">
+    📥 导入Excel
+  </a>
+</div>
+
+<!-- ============================================================ -->
+<!-- TAB: 材料价格 -->
+<!-- ============================================================ -->
+{% if tab == 'materials' %}
+<div class="table-wrap">
+  <div style="display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; border-bottom: 1px solid var(--color-border);">
+    <h2 style="font-size: 15px; font-weight: 600; margin: 0;">
+      📦 材料价格表
+      <small style="font-weight: 400; color: var(--color-text-muted); font-size: 12px;">
+        标准板材: {{ sheet_width }}m × {{ sheet_height }}m = {{ "%.2f"|format(sheet_area) }}㎡
+      </small>
+    </h2>
+    <div style="display: flex; gap: 8px;">
+      <button class="btn btn-outline btn-sm" onclick="showAddMaterial()">➕ 添加材料</button>
+      <button class="btn btn-outline btn-sm" onclick="showBatchAdjust('materials')">批量调价</button>
+    </div>
+  </div>
+
+  <!-- 添加材料表单（默认隐藏） -->
+  <div id="addMaterialForm" style="display: none; padding: 16px 20px; background: #f0fdf4; border-bottom: 1px solid var(--color-border);">
+    <form method="POST" style="display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap;">
+      <input type="hidden" name="action" value="add_material">
+      <div>
+        <label style="font-size: 12px; color: var(--color-text-muted); display: block; margin-bottom: 4px;">材料名称</label>
+        <input name="new_mat_name" class="form-input" type="text" placeholder="如: 2.0PVC板" required style="width: 140px; padding: 4px 8px;">
+      </div>
+      <div>
+        <label style="font-size: 12px; color: var(--color-text-muted); display: block; margin-bottom: 4px;">每张进价</label>
+        <input name="new_mat_cost" class="form-input" type="number" step="0.01" value="0" style="width: 90px; padding: 4px 8px;">
+      </div>
+      <div>
+        <label style="font-size: 12px; color: var(--color-text-muted); display: block; margin-bottom: 4px;">损耗系数</label>
+        <input name="new_mat_waste" class="form-input" type="number" step="0.01" value="1.05" style="width: 70px; padding: 4px 8px;">
+      </div>
+      <div>
+        <label style="font-size: 12px; color: var(--color-text-muted); display: block; margin-bottom: 4px;">备注</label>
+        <input name="new_mat_note" class="form-input" type="text" placeholder="可选" style="width: 120px; padding: 4px 8px;">
+      </div>
+      <button type="submit" class="btn btn-primary btn-sm">确认添加</button>
+      <button type="button" class="btn btn-outline btn-sm" onclick="hideAddMaterial()">取消</button>
+    </form>
+  </div>
+
+  <!-- 全局默认设置 -->
+  <div class="card" style="margin-bottom: var(--space-md); padding: var(--space-md);">
+    <div style="display: flex; align-items: center; gap: var(--space-sm); margin-bottom: var(--space-sm);">
+      <span style="font-size: 13px; font-weight: 600;">⚙️ 全局默认设置</span>
+      <span style="font-size: 11px; color: var(--color-text-muted);">（影响所有材料）</span>
+    </div>
+    <form method="POST" style="display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap;">
+      <input type="hidden" name="action" value="update_defaults">
+      <div>
+        <label style="font-size: 11px; color: var(--color-text-muted); display: block; margin-bottom: 2px;">最低消费 (元)</label>
+        <input name="min_price" type="number" step="0.1" class="form-input"
+               value="{{ defaults.get('min_price', 15) }}" style="width: 70px; padding: 4px 8px;">
+      </div>
+      <div>
+        <label style="font-size: 11px; color: var(--color-text-muted); display: block; margin-bottom: 2px;">起步面积 (㎡)</label>
+        <input name="min_area_threshold" type="number" step="0.1" class="form-input"
+               value="{{ defaults.get('min_area_threshold', 0.5) }}" style="width: 70px; padding: 4px 8px;">
+      </div>
+      <div>
+        <label style="font-size: 11px; color: var(--color-text-muted); display: block; margin-bottom: 2px;">板宽 (cm)</label>
+        <input name="board_width_cm" type="number" class="form-input"
+               value="{{ defaults.get('board_width_cm', 120) }}" style="width: 70px; padding: 4px 8px;">
+      </div>
+      <div>
+        <label style="font-size: 11px; color: var(--color-text-muted); display: block; margin-bottom: 2px;">板高 (cm)</label>
+        <input name="board_height_cm" type="number" class="form-input"
+               value="{{ defaults.get('board_height_cm', 240) }}" style="width: 70px; padding: 4px 8px;">
+      </div>
+      <div>
+        <label style="font-size: 11px; color: var(--color-text-muted); display: block; margin-bottom: 2px;">余料单价 (元/㎡)</label>
+        <input name="waste_process_price" type="number" step="0.1" class="form-input"
+               value="{{ defaults.get('waste_process_price', 5) }}" style="width: 70px; padding: 4px 8px;">
+      </div>
+      <button type="submit" class="btn btn-primary btn-sm">保存全局设置</button>
+    </form>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>材料名称</th>
+        <th>每张进价 (元)</th>
+        <th>折合每㎡</th>
+        <th>损耗系数</th>
+        <th>备注</th>
+        <th style="width: 100px;">操作</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for name, mat in materials %}
+      <tr>
+        <td><strong>{{ name }}</strong></td>
+        <td>
+          <form method="POST" style="display: inline;" id="mat-form-{{ loop.index }}">
+            <input type="hidden" name="action" value="update_material">
+            <input type="hidden" name="mat_name" value="{{ name }}">
+            <input name="mat_cost" class="form-input" type="number" step="0.01"
+                   value="{{ mat.cost }}" style="width: 90px; padding: 4px 8px; display: inline;">
+          </form>
+        </td>
+        <td>
+          {% if mat.cost > 0 %}
+            ¥{{ "%.2f"|format(mat.cost / sheet_area) }}
+          {% else %}
+            <span style="color: var(--color-text-muted);">—</span>
+          {% endif %}
+        </td>
+        <td>
+          <input form="mat-form-{{ loop.index }}" name="mat_waste" class="form-input" type="number" step="0.01"
+                 value="{{ mat.waste }}" style="width: 70px; padding: 4px 8px; display: inline;">
+        </td>
+        <td>
+          <input form="mat-form-{{ loop.index }}" name="mat_note" class="form-input" type="text"
+                 value="{{ mat.note }}" style="width: 150px; padding: 4px 8px; display: inline;">
+        </td>
+        <td style="white-space: nowrap;">
+          <button type="submit" form="mat-form-{{ loop.index }}" class="btn btn-primary btn-sm" style="padding: 2px 10px;">保存</button>
+          <form method="POST" style="display: inline;" onsubmit="return confirm('确定删除材料「{{ name }}」吗？')">
+            <input type="hidden" name="action" value="delete_material">
+            <input type="hidden" name="mat_name" value="{{ name }}">
+            <button type="submit" class="btn btn-danger btn-sm" style="padding: 2px 10px;">删除</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% if not materials %}
+  <div class="empty-state">
+    <div class="empty-icon">📭</div>
+    <div class="empty-text">暂无材料数据</div>
+    <div class="empty-hint">点击上方「添加材料」按钮开始添加</div>
+  </div>
+  {% endif %}
+</div>
+
+<!-- 批量调价弹窗 -->
+<div id="batchModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.4); z-index: 1000; align-items: center; justify-content: center;">
+  <div style="background: white; border-radius: 12px; padding: 28px; width: 400px; max-width: 90vw; box-shadow: 0 8px 32px rgba(0,0,0,0.2);">
+    <h3 style="font-size: 16px; font-weight: 600; margin-bottom: 20px;">批量调价</h3>
+    <form method="POST" id="batchForm">
+      <input type="hidden" name="action" id="batchAction" value="">
+      <div class="form-group">
+        <label>调整比例 (%)</label>
+        <div class="form-inline">
+          <input name="adjust_pct" class="form-input" type="number" step="0.1" value="100" style="width: 120px;">
+          <span style="color: var(--color-text-muted); font-size: 13px;">&lt;100=降价, &gt;100=涨价</span>
+        </div>
+      </div>
+      <div style="display: flex; gap: var(--space-sm); justify-content: flex-end; margin-top: 24px;">
+        <button type="button" class="btn btn-outline" onclick="hideBatchModal()">取消</button>
+        <button type="submit" class="btn btn-primary">确认调整</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
+
+<!-- ============================================================ -->
+<!-- TAB: 加工费率 -->
+<!-- ============================================================ -->
+{% if tab == 'processes' %}
+<div class="table-wrap">
+  <div style="display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; border-bottom: 1px solid var(--color-border);">
+    <h2 style="font-size: 15px; font-weight: 600; margin: 0;">🔧 加工费率表</h2>
+    <div style="display: flex; gap: 8px;">
+      <button class="btn btn-outline btn-sm" onclick="showAddProcess()">➕ 添加工艺</button>
+      <button class="btn btn-outline btn-sm" onclick="showBatchAdjust('processes')">批量调价</button>
+    </div>
+  </div>
+
+  <!-- 添加工艺表单（默认隐藏） -->
+  <div id="addProcessForm" style="display: none; padding: 16px 20px; background: #f0fdf4; border-bottom: 1px solid var(--color-border);">
+    <form method="POST" style="display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap;">
+      <input type="hidden" name="action" value="add_process">
+      <div>
+        <label style="font-size: 12px; color: var(--color-text-muted); display: block; margin-bottom: 4px;">工艺名称</label>
+        <input name="new_proc_name" class="form-input" type="text" placeholder="如: UV打印+烫金" required style="width: 150px; padding: 4px 8px;">
+      </div>
+      <div>
+        <label style="font-size: 12px; color: var(--color-text-muted); display: block; margin-bottom: 4px;">单价</label>
+        <input name="new_proc_price" class="form-input" type="number" step="0.01" value="0" style="width: 80px; padding: 4px 8px;">
+      </div>
+      <div>
+        <label style="font-size: 12px; color: var(--color-text-muted); display: block; margin-bottom: 4px;">起步价</label>
+        <input name="new_proc_min" class="form-input" type="number" step="0.1" value="5" style="width: 70px; padding: 4px 8px;">
+      </div>
+      <div>
+        <label style="font-size: 12px; color: var(--color-text-muted); display: block; margin-bottom: 4px;">计价单位</label>
+        <select name="new_proc_unit" class="form-input" style="width: 100px; padding: 4px 8px;">
+          <option value="sqm">平方米</option>
+          <option value="piece">个</option>
+          <option value="meter">米</option>
+        </select>
+      </div>
+      <div>
+        <label style="font-size: 12px; color: var(--color-text-muted); display: block; margin-bottom: 4px;">备注</label>
+        <input name="new_proc_note" class="form-input" type="text" placeholder="可选" style="width: 120px; padding: 4px 8px;">
+      </div>
+      <button type="submit" class="btn btn-primary btn-sm">确认添加</button>
+      <button type="button" class="btn btn-outline btn-sm" onclick="hideAddProcess()">取消</button>
+    </form>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>工艺名称</th>
+        <th>单价 (元)</th>
+        <th>起步价 (元)</th>
+        <th>计价单位</th>
+        <th>备注</th>
+        <th style="width: 100px;">操作</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for name, proc in processes %}
+      <tr>
+        <td><strong>{{ name }}</strong></td>
+        <td>
+          <form method="POST" style="display: inline;" id="proc-form-{{ loop.index }}">
+            <input type="hidden" name="action" value="update_process">
+            <input type="hidden" name="proc_name" value="{{ name }}">
+            <input name="proc_price" class="form-input" type="number" step="0.01"
+                   value="{{ proc.unit_price }}" style="width: 80px; padding: 4px 8px; display: inline;">
+        </td>
+        <td>
+          <input name="proc_min" class="form-input" type="number" step="0.1"
+                 value="{{ proc.min_charge }}" style="width: 70px; padding: 4px 8px; display: inline;">
+        </td>
+        <td>
+          <select name="proc_unit" class="form-input" style="width: 100px; padding: 4px 8px; display: inline;">
+            <option value="sqm" {% if proc.unit == 'sqm' %}selected{% endif %}>平方米</option>
+            <option value="piece" {% if proc.unit == 'piece' %}selected{% endif %}>个</option>
+            <option value="meter" {% if proc.unit == 'meter' %}selected{% endif %}>米</option>
+          </select>
+        </td>
+        <td>
+          <input name="proc_note" class="form-input" type="text"
+                 value="{{ proc.note }}" style="width: 120px; padding: 4px 8px; display: inline;">
+        </td>
+        <td style="white-space: nowrap;">
+          <button type="submit" form="proc-form-{{ loop.index }}" class="btn btn-primary btn-sm" style="padding: 2px 10px;">保存</button>
+          </form>
+          <form method="POST" style="display: inline;" onsubmit="return confirm('确定删除工艺「{{ name }}」吗？')">
+            <input type="hidden" name="action" value="delete_process">
+            <input type="hidden" name="proc_name" value="{{ name }}">
+            <button type="submit" class="btn btn-danger btn-sm" style="padding: 2px 10px;">删除</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% if not processes %}
+  <div class="empty-state">
+    <div class="empty-icon">🔧</div>
+    <div class="empty-text">暂无工艺数据</div>
+    <div class="empty-hint">点击上方「添加工艺」按钮开始添加</div>
+  </div>
+  {% endif %}
+</div>
+{% endif %}
+
+<!-- ============================================================ -->
+<!-- TAB: 产品预览 -->
+<!-- ============================================================ -->
+{% if tab == 'preview' %}
+<div class="table-wrap">
+  <div style="padding: 16px 20px; border-bottom: 1px solid var(--color-border);">
+    <h2 style="font-size: 15px; font-weight: 600; margin: 0;">
+      📋 产品价格预览
+      <small style="font-weight: 400; color: var(--color-text-muted); font-size: 12px;">
+        材料费 + 加工费，按整张 {{ sheet_width }}m×{{ sheet_height }}m 计算
+      </small>
+    </h2>
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th>材料</th>
+        <th>工艺</th>
+        <th>材料进价/张</th>
+        <th>材料费/㎡</th>
+        <th>加工费/㎡</th>
+        <th>总价/㎡</th>
+        <th>总价/张</th>
+        <th>起步价</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in preview_data %}
+      <tr>
+        <td><strong>{{ item.material }}</strong></td>
+        <td>{{ item.process }}</td>
+        <td>¥{{ item.mat_cost }}</td>
+        <td>¥{{ "%.2f"|format(item.mat_fee_per_sqm) }}</td>
+        <td>¥{{ "%.2f"|format(item.proc_fee_per_sqm) }}</td>
+        <td style="font-weight: 600;">¥{{ "%.2f"|format(item.total_per_sqm) }}</td>
+        <td style="font-weight: 700; color: var(--color-primary);">¥{{ "%.2f"|format(item.total_per_sheet) }}</td>
+        <td>¥{{ "%.1f"|format(item.min_charge) }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% if not preview_data %}
+  <div class="empty-state">
+    <div class="empty-icon">📋</div>
+    <div class="empty-text">暂无可预览的产品</div>
+    <div class="empty-hint">请先在材料和加工费率标签页配置好数据</div>
+  </div>
+  {% endif %}
+</div>
+{% endif %}
+
+<!-- ============================================================ -->
+<!-- TAB: 导入Excel -->
+<!-- ============================================================ -->
+{% if tab == 'import' %}
+<div class="card" style="max-width: 600px;">
+  <h2 style="font-size: 15px; font-weight: 600; margin-bottom: var(--space-md);">📥 从Excel导入产品列表</h2>
+  <p style="color: var(--color-text-muted); font-size: 13px; margin-bottom: var(--space-lg);">
+    导入你现有的产品价格Excel，系统会自动提取材料名称和工艺分类。
+    已存在的材料/工艺不会被覆盖。
+  </p>
+  <div class="form-group">
+    <label>Excel文件路径</label>
+    <div class="form-inline">
+      <input id="excelPath" class="form-input" type="text"
+             placeholder="如: C:\Users\xxx\Desktop\产品列表.xls"
+             value="C:\Users\K-ai\Desktop\产品列表_2026-06-30.xls"
+             style="flex: 1; max-width: none;">
+      <button class="btn btn-primary" onclick="importExcel()">开始导入</button>
+    </div>
+    <small style="color: var(--color-text-muted);">支持 .xls 和 .xlsx 格式，表头需含：编码、名称、单价、类型</small>
+  </div>
+  <div id="importResult" style="margin-top: var(--space-md);"></div>
+</div>
+
+<script>
+function importExcel() {
+  var path = document.getElementById('excelPath').value.trim();
+  if (!path) { alert('请输入Excel文件路径'); return; }
+
+  var btn = document.querySelector('#import .btn-primary');
+  btn.disabled = true;
+  btn.textContent = '⏳ 导入中...';
+
+  var formData = new FormData();
+  formData.append('excel_path', path);
+
+  fetch('/api/pricing/import-excel', { method: 'POST', body: formData })
+    .then(function(r) { return r.json(); })
+    .then(function(d) {
+      var el = document.getElementById('importResult');
+      if (d.success) {
+        el.innerHTML = '<div class="alert alert-success">✅ 导入完成！新增 ' + d.imported_materials + ' 个材料、' + d.imported_processes + ' 个工艺（共 ' + d.total_rows + ' 行数据）</div>';
+      } else {
+        el.innerHTML = '<div class="alert alert-danger">❌ ' + d.error + '</div>';
+      }
+    })
+    .catch(function(e) {
+      document.getElementById('importResult').innerHTML = '<div class="alert alert-danger">❌ 请求失败: ' + e + '</div>';
+    })
+    .finally(function() {
+      btn.disabled = false;
+      btn.textContent = '开始导入';
+    });
+}
+</script>
+{% endif %}
+
+<script>
+function showAddMaterial() {
+  document.getElementById('addMaterialForm').style.display = 'flex';
+}
+function hideAddMaterial() {
+  document.getElementById('addMaterialForm').style.display = 'none';
+}
+function showAddProcess() {
+  document.getElementById('addProcessForm').style.display = 'flex';
+}
+function hideAddProcess() {
+  document.getElementById('addProcessForm').style.display = 'none';
+}
+function showBatchAdjust(type) {
+  document.getElementById('batchAction').value = type === 'materials' ? 'batch_adjust_materials' : 'batch_adjust_processes';
+  document.getElementById('batchModal').style.display = 'flex';
+}
+function hideBatchModal() {
+  document.getElementById('batchModal').style.display = 'none';
+}
+document.getElementById('batchModal') && document.getElementById('batchModal').addEventListener('click', function(e) {
+  if (e.target === this) hideBatchModal();
+});
+</script>
+
+{% endblock %}

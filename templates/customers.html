@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block title %}客户管理 - 自动账单系统{% endblock %}
+{% block content %}
+
+<h1 class="page-title">👥 客户管理</h1>
+
+{% if message %}
+<div class="alert alert-success">{{ message }}</div>
+{% endif %}
+
+<div class="action-bar" style="margin-bottom: var(--space-lg);">
+    <form method="GET" class="form-inline">
+        <input name="q" class="form-input" placeholder="搜索客户..." value="{{ keyword }}" style="width: 200px;">
+        <button type="submit" class="btn btn-primary btn-sm">搜索</button>
+        <a href="{{ url_for('customers.customers_page') }}" class="btn btn-outline btn-sm">清除</a>
+    </form>
+    <button class="btn btn-success btn-sm" onclick="document.getElementById('addForm').style.display='block'">+ 新增客户</button>
+</div>
+
+<div id="addForm" style="display:none; margin-bottom: var(--space-lg);">
+    <div class="card" style="max-width: 400px;">
+        <div class="card-label" style="margin-bottom: var(--space-md);">新增客户</div>
+        <form method="POST" class="form-inline">
+            <input type="hidden" name="action" value="add">
+            <input name="name" class="form-input" required placeholder="客户名" style="width: 200px;">
+            <button type="submit" class="btn btn-primary btn-sm">保存</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="this.closest('#addForm').style.display='none'">取消</button>
+        </form>
+    </div>
+</div>
+
+{% if customers %}
+<div class="table-wrap">
+<table>
+    <thead>
+        <tr>
+            <th>客户名</th>
+            <th>电话</th>
+            <th>公司</th>
+            <th>应收</th>
+            <th>已收</th>
+            <th>欠款</th>
+            <th>操作</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for c in customers %}
+        <tr>
+            <td><strong>{{ c.name }}</strong></td>
+            <td>{{ c.phone or "" }}</td>
+            <td>{{ c.company or "" }}</td>
+            <td>¥{{ "%.0f"|format(c.total_billed) }}</td>
+            <td style="color: var(--color-green);">¥{{ "%.0f"|format(c.total_paid) }}</td>
+            <td style="color: {{ 'var(--color-red)' if c.outstanding > 0 else 'var(--color-green)' }}; font-weight: 600;">
+                {% if c.outstanding > 0 %}¥{{ "%.0f"|format(c.outstanding) }}{% else %}已结清{% endif %}
+            </td>
+            <td>
+                <button class="btn btn-sm btn-outline" onclick="editCustomer({{ c.id }}, '{{ c.name|e }}', '{{ c.phone|e }}', '{{ c.company|e }}')">编辑</button>
+                <form method="POST" style="display:inline" onsubmit="return confirm('删除客户「{{ c.name }}」及其所有账单？')">
+                    <input type="hidden" name="action" value="delete">
+                    <input type="hidden" name="customer_id" value="{{ c.id }}">
+                    <button type="submit" class="btn btn-sm btn-danger">删除</button>
+                </form>
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+</div>
+{% else %}
+<div class="empty-state">
+    <div class="empty-icon">👥</div>
+    <div class="empty-text">{% if keyword %}未找到匹配客户{% else %}暂无客户数据{% endif %}</div>
+</div>
+{% endif %}
+
+<!-- 编辑弹窗 -->
+<div id="editModal" style="display:none; position:fixed; top:0;left:0;right:0;bottom:0; background:rgba(0,0,0,0.4); z-index:1000; align-items:center; justify-content:center;" onclick="if(event.target===this)this.style.display='none'">
+    <div class="card" style="max-width:400px; width:90%;" onclick="event.stopPropagation()">
+        <div class="card-label" style="margin-bottom:var(--space-md);">编辑客户</div>
+        <form method="POST">
+            <input type="hidden" name="action" value="update">
+            <input type="hidden" name="customer_id" id="editId">
+            <div class="form-group"><label>客户名</label><input name="name" id="editName" class="form-input" required></div>
+            <div class="form-group"><label>电话</label><input name="phone" id="editPhone" class="form-input"></div>
+            <div class="form-group"><label>公司</label><input name="company" id="editCompany" class="form-input"></div>
+            <div style="display:flex; gap:var(--space-sm);">
+                <button type="submit" class="btn btn-primary">保存</button>
+                <button type="button" class="btn btn-outline" onclick="document.getElementById('editModal').style.display='none'">取消</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+function editCustomer(id, name, phone, company) {
+    document.getElementById('editId').value = id;
+    document.getElementById('editName').value = name;
+    document.getElementById('editPhone').value = phone;
+    document.getElementById('editCompany').value = company;
+    document.getElementById('editModal').style.display = 'flex';
+}
+</script>
+
+{% endblock %}

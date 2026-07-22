@@ -1,0 +1,364 @@
+{% extends "base.html" %}
+{% block title %}客户风控 - 自动账单系统{% endblock %}
+{% block content %}
+
+<h1 class="page-title">🛡️ 客户风控</h1>
+
+<div class="action-bar">
+    <a href="{{ url_for('credit.credit_page') }}?assess=1" class="btn btn-primary">🔄 重新评估所有客户</a>
+    <span style="font-size: 13px; color: var(--color-text-muted);">基于交易数据自动识别账期类型</span>
+</div>
+
+<!-- 风控总览 -->
+<div class="card-grid cols-4">
+    <div class="card card-green">
+        <div class="card-label">正常客户</div>
+        <div class="card-value">{{ report.green_count }}</div>
+        <div class="card-sub">付款正常</div>
+    </div>
+    <div class="card card-yellow">
+        <div class="card-label">关注客户</div>
+        <div class="card-value">{{ report.yellow_count }}</div>
+        <div class="card-sub">需留意</div>
+    </div>
+    <div class="card card-red">
+        <div class="card-label">红线客户</div>
+        <div class="card-value">{{ report.red_count }}</div>
+        <div class="card-sub">涉及欠款 ¥{{ "%.0f"|format(report.red_outstanding) }}</div>
+    </div>
+    <div class="card">
+        <div class="card-label">总应收</div>
+        <div class="card-value">¥{{ "%.0f"|format(report.total_outstanding) }}</div>
+        <div class="card-sub">{{ report.month }}</div>
+    </div>
+</div>
+
+<!-- 图表区 -->
+<div class="card-grid cols-2" style="margin-bottom: var(--space-lg);">
+    <div class="card">
+        <div class="card-label">风险分布</div>
+        <div style="height: 220px; display: flex; align-items: center; justify-content: center;">
+            <canvas id="riskDoughnut"></canvas>
+        </div>
+    </div>
+    <div class="card">
+        <div class="card-label">健康分排行</div>
+        <div style="height: 220px; display: flex; align-items: center;">
+            <canvas id="healthBar"></canvas>
+        </div>
+    </div>
+</div>
+
+<!-- 客户列表 -->
+{% if customers %}
+<div class="table-wrap">
+<table>
+    <thead>
+        <tr>
+            <th>客户</th>
+            <th>账期类型</th>
+            <th>置信度</th>
+            <th>风险等级</th>
+            <th>健康分</th>
+            <th>当前欠款</th>
+            <th>操作</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for c in customers %}
+        {% set cid = c.customer_id %}
+        {% set pt = c.payment_type %}
+        {% set rl = c.risk_level %}
+        <tr>
+            <td><strong>{{ c.customer_name }}</strong></td>
+            <td>
+                {% if pt == "cash" %}
+                    <span class="badge badge-blue">💵 现金</span>
+                {% elif pt == "monthly" %}
+                    <span class="badge badge-blue">📅 月结</span>
+                {% elif pt == "yearly" %}
+                    <span class="badge badge-blue">📆 年结</span>
+                {% elif pt == "观察" %}
+                    <span class="badge badge-yellow">👀 待观察</span>
+                {% else %}
+                    <span class="badge badge-yellow">❓ 待识别</span>
+                {% endif %}
+            </td>
+            <td>
+                {% if c.payment_confidence >= 80 %}
+                    <span class="badge badge-green">{{ c.payment_confidence }}%</span>
+                {% elif c.payment_confidence >= 50 %}
+                    <span class="badge badge-yellow">{{ c.payment_confidence }}%</span>
+                {% else %}
+                    <span class="badge badge-red">{{ c.payment_confidence }}%</span>
+                {% endif %}
+            </td>
+            <td>
+                {% if rl == "red" %}
+                    <span class="badge badge-red">🔴 红线</span>
+                {% elif rl == "yellow" %}
+                    <span class="badge badge-yellow">🟡 关注</span>
+                {% else %}
+                    <span class="badge badge-green">🟢 正常</span>
+                {% endif %}
+            </td>
+            <td>
+                <div class="health-bar">
+                    <div class="health-bar-track">
+                        <div class="health-bar-fill
+                            {% if c.health_score >= 70 %}green
+                            {% elif c.health_score >= 40 %}yellow
+                            {% else %}red{% endif %}"
+                            style="width: {{ c.health_score }}%;"></div>
+                    </div>
+                    <span class="health-bar-label">{{ c.health_score }}</span>
+                </div>
+            </td>
+            <td>
+                {% if c.current_balance > 0 %}
+                    <span style="color: var(--color-red); font-weight: 600;">
+                        ¥{{ "%.2f"|format(c.current_balance) }}
+                    </span>
+                {% else %}
+                    <span style="color: var(--color-green);">✅ 已结清</span>
+                {% endif %}
+            </td>
+            <td>
+                <a href="?detail={{ cid }}" class="btn btn-sm btn-outline">详情</a>
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+</div>
+{% else %}
+<div class="empty-state">
+    <div class="empty-icon" aria-hidden="true">🛡️</div>
+    <div class="empty-text">暂无客户数据</div>
+    <div class="empty-hint">请先录入账单和收款记录，系统将自动评估客户信用</div>
+</div>
+{% endif %}
+
+<!-- 客户详情弹层 -->
+{% if detail %}
+<div class="detail-panel">
+    <h2>📋 {{ detail.customer.name }} — 风控详情</h2>
+
+    <div class="detail-grid">
+        <div class="detail-field">
+            <strong>账期类型</strong><br>
+            {% set pt = detail.payment_type.payment_type %}
+            {% if pt == "cash" %}
+                <span class="badge badge-blue">💵 现金</span>
+            {% elif pt == "monthly" %}
+                <span class="badge badge-blue">📅 月结</span>
+            {% elif pt == "yearly" %}
+                <span class="badge badge-blue">📆 年结</span>
+            {% elif pt == "观察" %}
+                <span class="badge badge-yellow">👀 待观察</span>
+            {% else %}
+                <span class="badge badge-yellow">❓ {{ pt }}</span>
+            {% endif %}
+            <span style="margin-left: 8px; font-size: 12px; color: var(--color-text-muted);">
+                置信度 {{ detail.payment_type.confidence }}%
+            </span>
+        </div>
+        <div class="detail-field">
+            <strong>健康分</strong><br>
+            <div class="health-bar" style="margin-top: 4px;">
+                <div class="health-bar-track" style="width: 80px;">
+                    <div class="health-bar-fill
+                        {% if detail.health_score.score >= 70 %}green
+                        {% elif detail.health_score.score >= 40 %}yellow
+                        {% else %}red{% endif %}"
+                        style="width: {{ detail.health_score.score }}%;"></div>
+                </div>
+                <span class="health-bar-label">{{ detail.health_score.score }}/100</span>
+            </div>
+        </div>
+        <div class="detail-field">
+            <strong>风险等级</strong><br>
+            {% if detail.risk.level == "red" %}
+                <span class="badge badge-red">🔴 红线 — {{ detail.risk.reason }}</span>
+            {% elif detail.risk.level == "yellow" %}
+                <span class="badge badge-yellow">🟡 关注 — {{ detail.risk.reason }}</span>
+            {% else %}
+                <span class="badge badge-green">🟢 正常</span>
+            {% endif %}
+        </div>
+        <div class="detail-field">
+            <strong>信用额度</strong><br>
+            {% if detail.risk.credit_limit > 0 %}
+                ¥{{ "%.0f"|format(detail.risk.credit_limit) }}
+            {% else %}
+                <span style="color: var(--color-text-muted);">无信用额度</span>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if detail.payment_type.evidence %}
+    <div style="margin-bottom: var(--space-md);">
+        <strong style="font-size: 13px; color: var(--color-text-secondary);">判断依据</strong>
+        <ul style="margin: 8px 0 0 20px; font-size: 13px; color: var(--color-text-secondary); line-height: 1.8;">
+            {% for e in detail.payment_type.evidence %}
+            <li>{{ e }}</li>
+            {% endfor %}
+        </ul>
+    </div>
+    {% endif %}
+
+    <div class="detail-grid" style="margin-bottom: var(--space-md);">
+        <div class="detail-field">
+            <strong>准时率分</strong><br>
+            <span style="font-size: 20px; font-weight: 700;">
+                {{ detail.health_score.details.punctuality }}
+            </span>
+            <span style="font-size: 12px; color: var(--color-text-muted);">/ 50</span>
+        </div>
+        <div class="detail-field">
+            <strong>频次分</strong><br>
+            <span style="font-size: 20px; font-weight: 700;">
+                {{ detail.health_score.details.frequency }}
+            </span>
+            <span style="font-size: 12px; color: var(--color-text-muted);">/ 30</span>
+        </div>
+        <div class="detail-field">
+            <strong>时长分</strong><br>
+            <span style="font-size: 20px; font-weight: 700;">
+                {{ detail.health_score.details.duration }}
+            </span>
+            <span style="font-size: 12px; color: var(--color-text-muted);">/ 20</span>
+        </div>
+    </div>
+
+    {% if detail_radar %}
+    <div style="height: 180px; max-width: 360px; margin: 0 auto var(--space-md);">
+        <canvas id="detailRadar"></canvas>
+    </div>
+    <script>
+    const radarCtx = document.getElementById('detailRadar');
+    if (radarCtx) {
+        new Chart(radarCtx, {
+            type: 'radar',
+            data: {
+                labels: {{ detail_radar.labels|tojson }},
+                datasets: [{
+                    label: '得分',
+                    data: {{ detail_radar.data|tojson }},
+                    backgroundColor: 'rgba(15, 118, 110, 0.15)',
+                    borderColor: '#0f766e',
+                    pointBackgroundColor: '#0f766e',
+                    pointRadius: 4,
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    r: {
+                        beginAtZero: true,
+                        max: 50,
+                        ticks: { stepSize: 10, font: { size: 10 } },
+                        pointLabels: { font: { size: 12 } }
+                    }
+                },
+                plugins: { legend: { display: false } }
+            }
+        });
+    }
+    </script>
+    {% endif %}
+
+    <!-- 手动修正 -->
+    <div style="padding-top: var(--space-md); border-top: 1px solid var(--color-border);">
+        <strong style="font-size: 13px; color: var(--color-text-secondary);">手动修正账期类型</strong>
+        <form method="get" class="form-inline" style="margin-top: var(--space-sm);">
+            <input type="hidden" name="correct" value="{{ detail.customer.id }}">
+            <select name="type" class="form-select" style="width: auto; max-width: 140px;">
+                <option value="cash" {% if pt == "cash" %}selected{% endif %}>💵 现金</option>
+                <option value="monthly" {% if pt == "monthly" %}selected{% endif %}>📅 月结</option>
+                <option value="yearly" {% if pt == "yearly" %}selected{% endif %}>📆 年结</option>
+            </select>
+            <input type="text" name="reason" class="form-input" placeholder="修正原因（选填）" style="width: auto; max-width: 240px;">
+            <button class="btn btn-sm btn-primary" type="submit">确认修正</button>
+        </form>
+    </div>
+
+    {% if detail.history %}
+    <div style="margin-top: var(--space-lg);">
+        <strong style="font-size: 13px; color: var(--color-text-secondary);">变更记录</strong>
+        <div style="margin-top: var(--space-sm); font-size: 12px; color: var(--color-text-muted);">
+            {% for h in detail.history[:5] %}
+            <div style="padding: 6px 0; border-bottom: 1px solid var(--color-border); display: flex; gap: var(--space-md);">
+                <span style="white-space: nowrap;">{{ h.created_at[:10] }}</span>
+                <span>{{ h.field }}: <strong>{{ h.old_value }}</strong> → <strong>{{ h.new_value }}</strong></span>
+                <span style="margin-left: auto;">{{ h.reason or h.operator }}</span>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endif %}
+
+{% if message %}
+<div class="alert alert-success" role="alert">
+    <span aria-hidden="true">✅</span>
+    <span>{{ message }}</span>
+</div>
+{% endif %}
+
+<script>
+// 风险分布环形图
+const riskCtx = document.getElementById('riskDoughnut');
+if (riskCtx) {
+    new Chart(riskCtx, {
+        type: 'doughnut',
+        data: {
+            labels: {{ risk_dist.labels|tojson }},
+            datasets: [{
+                data: {{ risk_dist.data|tojson }},
+                backgroundColor: {{ risk_dist.colors|tojson }},
+                borderWidth: 0,
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '65%',
+            plugins: {
+                legend: { position: 'right', labels: { font: { size: 12 } } }
+            }
+        }
+    });
+}
+// 健康分排行柱状图
+const healthCtx = document.getElementById('healthBar');
+if (healthCtx) {
+    new Chart(healthCtx, {
+        type: 'bar',
+        data: {
+            labels: {{ health_scores.labels|tojson }},
+            datasets: [{
+                data: {{ health_scores.data|tojson }},
+                backgroundColor: {{ health_scores.colors|tojson }},
+                borderRadius: 4,
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            indexAxis: 'y',
+            plugins: {
+                legend: { display: false }
+            },
+            scales: {
+                x: { max: 100, grid: { display: false } },
+                y: { grid: { display: false } }
+            }
+        }
+    });
+}
+</script>
+
+{% endblock %}

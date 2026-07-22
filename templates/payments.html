@@ -1,0 +1,231 @@
+{% extends "base.html" %}
+{% block title %}收款管理 - 自动账单系统{% endblock %}
+{% block content %}
+
+<h1 class="page-title">💰 收款管理</h1>
+
+{% if message %}
+<div class="alert alert-success">{{ message }}</div>
+{% endif %}
+{% if error %}
+<div class="alert alert-danger">{{ error }}</div>
+{% endif %}
+
+<!-- ===== 汇总卡片 ===== -->
+<div class="card-grid cols-3" style="margin-bottom: var(--space-lg);">
+    <div class="card">
+        <div class="card-label">总应收</div>
+        <div class="card-value">¥{{ "%.0f"|format(receivables|sum(attribute='total_billed')) }}</div>
+    </div>
+    <div class="card">
+        <div class="card-label">总已收</div>
+        <div class="card-value" style="color: var(--color-green);">¥{{ "%.0f"|format(receivables|sum(attribute='total_paid')) }}</div>
+    </div>
+    <div class="card">
+        <div class="card-label">总未收</div>
+        <div class="card-value" style="color: var(--color-red);">¥{{ "%.0f"|format(receivables|sum(attribute='outstanding')) }}</div>
+    </div>
+</div>
+
+<!-- ===== 客户应收一览（含快捷收款按钮） ===== -->
+<div class="table-wrap" style="margin-bottom: var(--space-lg);">
+    <div style="display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; border-bottom: 1px solid var(--color-border);">
+        <h2 style="font-size: 15px; font-weight: 600; margin: 0;">👥 客户应收一览</h2>
+        <span style="font-size: 12px; color: var(--color-text-muted);">点击「收款」快捷入账</span>
+    </div>
+    {% if customers_outstanding %}
+    <table>
+        <thead>
+            <tr>
+                <th>客户</th>
+                <th>应收</th>
+                <th>已收</th>
+                <th>未收</th>
+                <th style="width: 180px;">操作</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for c in customers_outstanding %}
+            <tr>
+                <td><strong>{{ c.customer_name }}</strong></td>
+                <td>¥{{ "%.0f"|format(c.total_billed) }}</td>
+                <td style="color: var(--color-green);">¥{{ "%.0f"|format(c.total_paid) }}</td>
+                <td style="color: {{ 'var(--color-red)' if c.outstanding > 0 else 'var(--color-green)' }}; font-weight: 600;">
+                    {% if c.outstanding > 0 %}
+                    ¥{{ "%.0f"|format(c.outstanding) }}
+                    {% else %}
+                    <span style="color: var(--color-green);">✅ 已结清</span>
+                    {% endif %}
+                </td>
+                <td>
+                    <button class="btn btn-success btn-sm" style="font-weight: 600;"
+                            onclick="quickPay('{{ c.customer_name }}', {{ c.outstanding }})">
+                        💰 收款
+                    </button>
+                    <a href="{{ url_for('api_bills.customer_bills', cid=c.customer_id) }}" class="btn btn-outline btn-sm">明细</a>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state">
+        <div class="empty-icon">💰</div>
+        <div class="empty-text">暂无客户数据</div>
+    </div>
+    {% endif %}
+</div>
+
+<!-- ===== 收款记录 ===== -->
+<div style="margin-top: var(--space-lg);">
+    <div class="card">
+        <div class="card-label" style="margin-bottom: var(--space-md);">📋 近期收款记录</div>
+        {% if payments %}
+        <div class="table-wrap">
+        <table>
+            <thead><tr><th>日期</th><th>客户</th><th>金额</th><th>方式</th><th>备注</th><th>操作</th></tr></thead>
+            <tbody>
+                {% for p in payments[:30] %}
+                <tr>
+                    <td>{{ p.payment_date }}</td>
+                    <td><strong>{{ p.customer_name }}</strong></td>
+                    <td style="color: var(--color-green); font-weight: 600;">+¥{{ "%.2f"|format(p.amount) }}</td>
+                    <td><span class="badge badge-blue">{{ p.method }}</span></td>
+                    <td style="color: var(--color-text-muted); font-size: 12px;">{{ p.notes or '' }}</td>
+                    <td>
+                        <form method="POST" action="{{ url_for('payments.payment_delete', pid=p.id) }}"
+                              onsubmit="return confirm('删除此收款记录？')" style="display:inline;">
+                            <button class="btn btn-sm btn-danger">删除</button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        </div>
+        {% else %}
+        <div class="empty-state"><div class="empty-icon">💰</div><div class="empty-text">暂无收款记录</div></div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- ===== 快捷收款 Modal ===== -->
+<div id="quickPayModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.4); z-index: 1000; align-items: center; justify-content: center;">
+  <div style="background: white; border-radius: 12px; padding: 28px; width: 440px; max-width: 90vw; box-shadow: 0 8px 32px rgba(0,0,0,0.2);">
+    <h3 style="font-size: 16px; font-weight: 600; margin-bottom: 4px;">💰 快捷收款</h3>
+    <p id="quickPaySub" style="color: var(--color-text-muted); font-size: 13px; margin-bottom: 20px;"></p>
+
+    <form id="quickPayForm">
+      <div class="form-group">
+        <label>客户</label>
+        <input id="qpCustomer" class="form-input" readonly style="background: var(--color-bg); font-weight: 600; font-size: 15px;">
+      </div>
+
+      <div style="display: flex; gap: var(--space-md);">
+        <div class="form-group" style="flex: 1;">
+          <label>未收金额</label>
+          <div id="qpOutstanding" style="font-size: 24px; font-weight: 700; color: var(--color-red); padding: 8px 0;"></div>
+        </div>
+        <div class="form-group" style="flex: 1;">
+          <label>收款金额 (¥)</label>
+          <input id="qpAmount" name="amount" type="number" step="0.01" class="form-input" required
+                 style="font-size: 18px; font-weight: 600; padding: 10px 12px;"
+                 placeholder="输入金额">
+          <small style="color: var(--color-text-muted);">默认填未收全额</small>
+        </div>
+      </div>
+
+      <div style="display: flex; gap: var(--space-md);">
+        <div class="form-group" style="flex: 1;">
+          <label>日期</label>
+          <input id="qpDate" name="date" type="date" class="form-input">
+        </div>
+        <div class="form-group" style="flex: 1;">
+          <label>付款方式</label>
+          <select id="qpMethod" name="method" class="form-input">
+            <option>现金</option><option>微信</option><option>支付宝</option><option>银行转账</option><option>月结</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>备注</label>
+        <input id="qpNotes" name="notes" class="form-input" placeholder="选填">
+      </div>
+
+      <div id="qpResult" style="display: none;" class="alert alert-success"></div>
+
+      <div style="display: flex; gap: var(--space-sm); justify-content: flex-end; margin-top: 20px;">
+        <button type="button" class="btn btn-outline" onclick="hideQuickPay()">取消</button>
+        <button type="submit" class="btn btn-success btn-lg" style="font-weight: 600;">✅ 确认收款</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+function quickPay(customerName, outstanding) {
+  document.getElementById('qpCustomer').value = customerName;
+  document.getElementById('qpOutstanding').innerHTML = '¥' + outstanding.toFixed(0);
+  document.getElementById('qpAmount').value = outstanding > 0 ? outstanding.toFixed(2) : '';
+  document.getElementById('qpAmount').placeholder = outstanding > 0 ? '¥' + outstanding.toFixed(2) : '输入金额';
+  document.getElementById('qpDate').value = new Date().toISOString().slice(0,10);
+  document.getElementById('qpMethod').value = '微信';
+  document.getElementById('qpNotes').value = '';
+  document.getElementById('qpResult').style.display = 'none';
+  document.getElementById('quickPayModal').style.display = 'flex';
+  document.getElementById('qpAmount').focus();
+}
+
+function hideQuickPay() {
+  document.getElementById('quickPayModal').style.display = 'none';
+}
+
+document.getElementById('quickPayModal').addEventListener('click', function(e) {
+  if (e.target === this) hideQuickPay();
+});
+
+document.getElementById('quickPayForm').addEventListener('submit', function(e) {
+  e.preventDefault();
+
+  const data = new URLSearchParams();
+  data.append('customer', document.getElementById('qpCustomer').value);
+  data.append('amount', document.getElementById('qpAmount').value);
+  data.append('date', document.getElementById('qpDate').value);
+  data.append('method', document.getElementById('qpMethod').value);
+  data.append('notes', document.getElementById('qpNotes').value);
+
+  fetch('/api/payments/add', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+    body: data
+  })
+  .then(r => r.json())
+  .then(result => {
+    const el = document.getElementById('qpResult');
+    if (result.success) {
+      el.className = 'alert alert-success';
+      el.innerHTML = '✅ 收款成功！¥' + parseFloat(document.getElementById('qpAmount').value).toFixed(2);
+      el.style.display = 'block';
+      setTimeout(function() {
+        hideQuickPay();
+        location.reload();
+      }, 1000);
+    } else {
+      el.className = 'alert alert-danger';
+      el.innerHTML = '❌ ' + (result.error || '收款失败');
+      el.style.display = 'block';
+    }
+  })
+  .catch(err => {
+    const el = document.getElementById('qpResult');
+    el.className = 'alert alert-danger';
+    el.innerHTML = '❌ 网络错误: ' + err;
+    el.style.display = 'block';
+  });
+});
+
+document.querySelector('#quickPayForm input[name="date"]').value = new Date().toISOString().slice(0,10);
+</script>
+
+{% endblock %}

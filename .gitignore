@@ -1,0 +1,39 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+
+# 业务数据（含客户信息、账单金额）
+data/*.db
+data/*.db-*
+data/*.db-shm
+data/*.db-wal
+
+# 输出文件（对账单PDF、Excel、报价单）
+output/
+
+# 客户文件图片
+bills/
+
+# 日志
+logs/
+*.log
+
+# 配置文件（含密钥）
+config/settings.yml
+
+# 系统文件
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# 操作系统
+Thumbs.db
+.DS_Store
+
+# 环境
+.env
+.env.local

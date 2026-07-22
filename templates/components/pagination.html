@@ -1,0 +1,11 @@
+{% macro pagination(current, total, url_func) %}
+{% if total > 1 %}
+<div class="pagination">
+    <a href="{{ url_func(1) }}" class="btn btn-sm btn-outline{% if current <= 1 %} disabled{% endif %}">« 首页</a>
+    <a href="{{ url_func(current-1) }}" class="btn btn-sm btn-outline{% if current <= 1 %} disabled{% endif %}">‹ 上一页</a>
+    <span class="current-page">第 {{ current }} / {{ total }} 页</span>
+    <a href="{{ url_func(current+1) }}" class="btn btn-sm btn-outline{% if current >= total %} disabled{% endif %}">下一页 ›</a>
+    <a href="{{ url_func(total) }}" class="btn btn-sm btn-outline{% if current >= total %} disabled{% endif %}">末页 »</a>
+</div>
+{% endif %}
+{% endmacro %}

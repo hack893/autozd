@@ -1,0 +1,321 @@
+defaults:
+  board_height_cm: 240.0
+  board_width_cm: 120.0
+  min_area_threshold: 0.5
+  min_price: 15.0
+  waste_process_price: 5.0
+material_match_rules:
+- keywords:
+  - 1.8PVC
+  - 1.8PVC板
+  material: 1.8PVC板
+- keywords:
+  - 1.5PVC
+  - 1.5PVC板
+  material: 1.5PVC板
+- keywords:
+  - 1.2PVC
+  - 1.2PVC板
+  material: 1.2PVC板
+- keywords:
+  - 1.5彩色PVC
+  - 1.5彩色
+  material: 1.5彩色PVC
+- keywords:
+  - 1.2彩色PVC
+  - 1.2彩色
+  material: 1.2彩色PVC
+- keywords:
+  - 0.9彩色PVC
+  - 0.9彩色
+  material: 0.9彩色PVC
+- keywords:
+  - 0.9PVC
+  - 0.9PVC板
+  material: 0.9PVC板
+- keywords:
+  - 0.7PVC
+  - 0.7PVC板
+  material: 0.7PVC板
+- keywords:
+  - 0.5PVC
+  - 0.5PVC板
+  material: 0.5PVC板
+- keywords:
+  - 0.3PVC
+  - 0.3PVC板
+  material: 0.3PVC板
+- keywords:
+  - 1.5全彩
+  - 1.5全彩亚克力
+  material: 1.5全彩亚克力
+- keywords:
+  - 1.2全彩
+  - 1.2全彩亚克力
+  material: 1.2全彩亚克力
+- keywords:
+  - 0.9全彩
+  - 0.9全彩亚克力
+  - 0.9彩色
+  - 0.9彩色亚克力
+  material: 0.9全彩亚克力
+- keywords:
+  - 1.2透明亚克力
+  - 1.2亚克力透明
+  material: 1.2透明亚克力
+- keywords:
+  - 0.5透明亚克力
+  - 0.5亚克力透明
+  material: 0.5透明亚克力
+- keywords:
+  - 0.5亚克力
+  material: 0.5亚克力
+- keywords:
+  - 0.3透明亚克力
+  - 0.3亚克力透明
+  material: 0.3透明亚克力
+- keywords:
+  - 0.2透明亚克力
+  - 0.2亚克力透明
+  material: 0.2透明亚克力
+- keywords:
+  - 双色板
+  material: 双色板
+- keywords:
+  - 金色PVC
+  - 1.5PVC金色
+  - 0.9PVC金色
+  material: 1.5PVC金色板
+- keywords:
+  - 0.5白亚克力
+  material: 0.5白亚克力
+- keywords:
+  - 0.8亚克力
+  material: 0.8亚克力
+- keywords:
+  - 0.5有机板
+  material: 0.5有机板
+- keywords:
+  - 金粉亚克力
+  material: 金粉亚克力
+- keywords:
+  - 布金亚克力
+  material: 布金亚克力
+- keywords:
+  - 0.3乳白亚克力
+  material: 0.3乳白亚克力
+- keywords:
+  - 0.3金粉亚克力
+  material: 0.3金粉亚克力
+- keywords:
+  - 水晶板
+  - 水晶底板
+  material: 1.0水晶底板
+- keywords:
+  - 不锈钢
+  - 金属
+  material: 不锈钢板
+- keywords:
+  - 水晶膜
+  material: 水晶膜
+- keywords:
+  - KT
+  material: KT板
+- keywords:
+  - 双面胶
+  material: 双面胶
+- keywords:
+  - 海绵双面胶
+  material: 海绵双面胶
+- keywords:
+  - 晶彩格
+  material: 晶彩格
+- keywords:
+  - 黑框
+  material: 黑边框
+- keywords:
+  - 广告钉
+  material: 广告钉
+- keywords:
+  - 条幅
+  material: 条幅布
+- keywords:
+  - 发光字板
+  - 发光字
+  material: 发光字板
+materials:
+  0.2亚克力:
+    cost: 85
+    note: 背打印用
+    waste: 1.05
+  0.2亚克力彩色:
+    cost: 96
+    note: ''
+    waste: 1.05
+  0.2白亚克力:
+    cost: 0
+    note: 待确认进价
+    waste: 1.05
+  0.2透明亚克力:
+    cost: 85
+    note: ''
+    waste: 1.05
+  0.3PVC板:
+    cost: 16
+    note: ''
+    waste: 1.05
+  0.3乳白亚克力:
+    cost: 0
+    note: 待确认进价
+    waste: 1.05
+  0.3亚克力:
+    cost: 130
+    note: 背打印用
+    waste: 1.05
+  0.3透明亚克力:
+    cost: 130
+    note: ''
+    waste: 1.05
+  0.3金粉亚克力:
+    cost: 122
+    note: ''
+    waste: 1.05
+  0.5PVC板:
+    cost: 21
+    note: ''
+    waste: 1.05
+  0.5亚克力:
+    cost: 195
+    note: 背打印用
+    waste: 1.05
+  0.5有机板:
+    cost: 0
+    note: 待确认进价
+    waste: 1.05
+  0.5白亚克力:
+    cost: 0
+    note: 待确认进价
+    waste: 1.05
+  0.5透明亚克力:
+    cost: 195
+    note: ''
+    waste: 1.05
+  0.7PVC板:
+    cost: 27
+    note: ''
+    waste: 1.05
+  0.8亚克力:
+    cost: 310
+    note: ''
+    waste: 1.05
+  0.9PVC板:
+    cost: 40
+    note: ''
+    waste: 1.05
+  0.9PVC金色板:
+    cost: 0
+    note: 待确认进价
+    waste: 1.05
+  0.9全彩亚克力:
+    cost: 40
+    note: ''
+    waste: 1.05
+  0.9彩色PVC:
+    cost: 36
+    note: ''
+    waste: 1.05
+  1.0水晶底板:
+    cost: 0
+    note: 按公分计价
+    waste: 1.05
+  1.2PVC板:
+    cost: 43
+    note: ''
+    waste: 1.05
+  1.2全彩亚克力:
+    cost: 66
+    note: ''
+    waste: 1.05
+  1.2彩色PVC:
+    cost: 0
+    note: 待确认进价
+    waste: 1.05
+  1.2透明亚克力:
+    cost: 430
+    note: ''
+    waste: 1.05
+  1.5PVC板:
+    cost: 60
+    note: ''
+    waste: 1.05
+  1.5PVC金色板:
+    cost: 0
+    note: 待确认进价
+    waste: 1.05
+  1.5全彩亚克力:
+    cost: 0
+    note: 待确认进价
+    waste: 1.05
+  1.5彩色PVC:
+    cost: 0
+    note: 待确认进价
+    waste: 1.05
+  1.8PVC板:
+    cost: 80
+    note: ''
+    waste: 1.05
+  KT板:
+    cost: 0
+    note: ''
+    waste: 1.05
+  不锈钢板:
+    cost: 0
+    note: 腐蚀牌按个计价
+    waste: 1.05
+  双色板:
+    cost: 23
+    note: 按张
+    waste: 1.05
+  双面胶:
+    cost: 0
+    note: ''
+    waste: 1.05
+  发光字板:
+    cost: 57
+    note: 1.2×2.4m标准板
+    waste: 1.05
+  布金亚克力:
+    cost: 0
+    note: 待确认进价
+    waste: 1.05
+  广告钉:
+    cost: 0
+    note: 按个
+    waste: 1.05
+  晶彩格:
+    cost: 0
+    note: ''
+    waste: 1.05
+  条幅布:
+    cost: 0
+    note: 按米
+    waste: 1.05
+  水晶膜:
+    cost: 0
+    note: ''
+    waste: 1.05
+  海绵双面胶:
+    cost: 0
+    note: ''
+    waste: 1.05
+  金粉亚克力:
+    cost: 0
+    note: 待确认进价
+    waste: 1.05
+  黑边框:
+    cost: 0
+    note: 按个
+    waste: 1.05
+standard_sheet:
+  height: 2.4
+  width: 1.2

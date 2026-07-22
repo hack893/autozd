@@ -1,0 +1,57 @@
+# ============================================================
+# 自动账单系统 — PVE LXC + Docker 生产部署
+# 用法:
+#   docker compose up -d --build         首次部署
+#   docker compose logs -f               查看日志
+#   docker compose exec autozd python main.py daily  手动扫描
+#   docker compose exec autozd python main.py monthly 2026-07  对账单
+# ============================================================
+
+services:
+  autozd:
+    build: .
+    container_name: autozd
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+
+    volumes:
+      # 配置（只读——敏感信息通过 .env 传入）
+      - ./config:/app/config:ro
+
+      # 持久化数据
+      - ./data:/app/data              # SQLite 数据库
+      - ./output:/app/output          # PDF/Excel 输出
+      - ./logs:/app/logs              # 日志
+
+      # NAS 源文件（由 PVE 宿主 CIFS → LXC bind mount → 容器）
+      - /bills:/bills:ro
+
+    environment:
+      - TZ=Asia/Shanghai
+
+      # ---- 敏感信息（通过 .env 文件注入，不要硬写在此处） ----
+      # DEEPSEEK_API_KEY=sk-xxx
+      # FEISHU_APP_ID=cli_xxx
+      # FEISHU_APP_SECRET=xxx
+      # FEISHU_WEBHOOK_URL=https://open.feishu.cn/...
+      # BILLS_DIR=/bills                    # NAS 挂载点（默认 /bills）
+      # OUTPUT_DIR=/app/output              # 输出目录（默认 /app/output）
+
+    env_file:
+      - .env              # 密钥文件，不提交到 git
+
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8080/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+    # 限制资源（LXC 总 1GB 内存，容器分 768MB）
+    deploy:
+      resources:
+        limits:
+          memory: 768M
+        reservations:
+          memory: 256M

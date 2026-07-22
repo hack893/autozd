@@ -1,0 +1,9 @@
+{% macro badge(text, type='blue') %}
+<span class="badge badge-{{ type }}">{{ text }}</span>
+{% endmacro %}
+
+{% macro status_badge(status) %}
+{% set cls = {"draft":"yellow","confirmed":"green","pending":"yellow","accepted":"green","rejected":"red","expired":"red"} %}
+{% set cn = {"draft":"待确认","confirmed":"已确认","pending":"待处理","accepted":"已接受","rejected":"已拒绝","expired":"已过期"} %}
+<span class="badge badge-{{ cls.get(status, 'gray') }}">{{ cn.get(status, status) }}</span>
+{% endmacro %}

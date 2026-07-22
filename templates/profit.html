@@ -1,0 +1,178 @@
+{% extends "base.html" %}
+{% block title %}利润分析 - 自动账单系统{% endblock %}
+{% block content %}
+
+<h1 class="page-title">📈 利润分析</h1>
+
+<div class="action-bar">
+  <form method="GET" style="display: flex; gap: 8px; align-items: center;">
+    <label>月份：</label>
+    <input name="month" class="form-input" value="{{ month }}" style="width: 130px;">
+    <button type="submit" class="btn btn-primary btn-sm">查看</button>
+  </form>
+</div>
+
+<!-- ===== 概览卡片 ===== -->
+<div class="card-grid cols-4" style="margin-bottom: var(--space-lg);">
+  <div class="card">
+    <div class="card-label">营业收入</div>
+    <div class="card-value" style="color: var(--color-primary);">¥{{ "%.0f"|format(total_revenue) }}</div>
+    <div class="card-sub">{{ bill_count }} 笔订单</div>
+  </div>
+  <div class="card">
+    <div class="card-label">营业成本</div>
+    <div class="card-value" style="color: #e67e22;">¥{{ "%.0f"|format(total_cost) }}</div>
+    <div class="card-sub" style="font-size:10px;">
+      {% if cost_items %}
+      租金{{ "%.0f"|format(cost_items.租金) }} / 电{{ "%.0f"|format(cost_items.电费) }} / 墨{{ "%.0f"|format(cost_items.墨水) }}{% if cost_items.人工 > 0 %} / 人工{{ "%.0f"|format(cost_items.人工) }}{% endif %}{% if cost_items.其他 > 0 %} / 其他{{ "%.0f"|format(cost_items.其他) }}{% endif %}{% if cost_items.板材 > 0 %} / 板材{{ "%.0f"|format(cost_items.板材) }}{% endif %}
+      {% endif %}
+    </div>
+  </div>
+  <div class="card {% if total_profit >= 0 %}card-green{% else %}card-red{% endif %}">
+    <div class="card-label">营业利润</div>
+    <div class="card-value">¥{{ "%.0f"|format(total_profit) }}</div>
+    <div class="card-sub">{{ "盈利" if total_profit >= 0 else "亏损" }}</div>
+  </div>
+  <div class="card {% if total_margin >= 30 %}card-green{% elif total_margin >= 15 %}card-yellow{% else %}card-red{% endif %}">
+    <div class="card-label">利润率</div>
+    <div class="card-value">{{ "%.1f"|format(total_margin) }}%</div>
+    <div class="card-sub">
+      {% if total_margin >= 30 %}✅ 健康
+      {% elif total_margin >= 15 %}⚠️ 一般
+      {% else %}🔻 偏低{% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- ===== 图表区 ===== -->
+<div class="card-grid cols-2" style="margin-bottom: var(--space-lg);">
+  <div class="card">
+    <div class="card-label">月度利润趋势（近12月）</div>
+    <div style="height: 260px;">
+      <canvas id="profitTrend"></canvas>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-label">客户利润排行 Top 5</div>
+    <div style="height: 260px;">
+      <canvas id="profitBar"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 客户利润排行 ===== -->
+<div class="table-wrap" style="margin-bottom: var(--space-lg);">
+  <div style="padding: 16px 20px; border-bottom: 1px solid var(--color-border);">
+    <h2 style="font-size: 15px; font-weight: 600; margin: 0;">👥 客户利润排行</h2>
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th>排名</th>
+        <th>客户</th>
+        <th>订单数</th>
+        <th>营收</th>
+        <th>成本</th>
+        <th>利润</th>
+        <th>利润率</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for c in cust_list %}
+      <tr>
+        <td>{{ loop.index }}</td>
+        <td><strong>{{ c.name }}</strong></td>
+        <td>{{ c.count }}</td>
+        <td>¥{{ "%.2f"|format(c.revenue) }}</td>
+        <td>¥{{ "%.2f"|format(c.cost) }}</td>
+        <td style="font-weight: 600; color: {% if c.profit >= 0 %}var(--color-green){% else %}var(--color-red){% endif %};">
+          ¥{{ "%.2f"|format(c.profit) }}
+        </td>
+        <td>
+          <span class="badge {% if c.margin >= 30 %}badge-green{% elif c.margin >= 15 %}badge-yellow{% else %}badge-red{% endif %}">
+            {{ "%.1f"|format(c.margin) }}%
+          </span>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+    {% if cust_list %}
+    <tfoot>
+      <tr class="total-row">
+        <td></td>
+        <td><strong>合计</strong></td>
+        <td>{{ bill_count }}</td>
+        <td>¥{{ "%.2f"|format(total_revenue) }}</td>
+        <td>¥{{ "%.2f"|format(total_cost) }}</td>
+        <td style="font-weight: 700; color: {% if total_profit >= 0 %}var(--color-green){% else %}var(--color-red){% endif %};">
+          ¥{{ "%.2f"|format(total_profit) }}
+        </td>
+        <td><span class="badge {% if total_margin >= 30 %}badge-green{% elif total_margin >= 15 %}badge-yellow{% else %}badge-red{% endif %}">{{ "%.1f"|format(total_margin) }}%</span></td>
+      </tr>
+    </tfoot>
+    {% endif %}
+  </table>
+  {% if not cust_list %}
+  <div class="empty-state">
+    <div class="empty-icon" aria-hidden="true">📈</div>
+    <div class="empty-text">{{ month }} 无数据</div>
+  </div>
+  {% endif %}
+</div>
+
+
+<script>
+// 月度利润趋势图
+const trendCtx = document.getElementById('profitTrend');
+if (trendCtx) {
+  const data = {{ monthly_trend|tojson }};
+  new Chart(trendCtx, {
+    type: 'line',
+    data: {
+      labels: data.map(function(d) { return d.month; }),
+      datasets: [
+        { label: '营收', data: data.map(function(d) { return d.revenue; }), borderColor: '#0f766e', backgroundColor: 'rgba(15,118,110,0.1)', fill: true, tension: 0.3 },
+        { label: '成本', data: data.map(function(d) { return d.cost; }), borderColor: '#e67e22', backgroundColor: 'rgba(230,126,34,0.1)', fill: true, tension: 0.3 },
+        { label: '利润', data: data.map(function(d) { return d.profit; }), borderColor: '#059669', tension: 0.3, borderDash: [5,3], fill: false },
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { position: 'top', labels: { font: { size: 11 }, boxWidth: 12 } } },
+      scales: {
+        x: { grid: { display: false } },
+        y: { beginAtZero: true, grid: { color: '#e4eaeb' } }
+      },
+      interaction: { mode: 'index', intersect: false }
+    }
+  });
+}
+
+// 客户利润排行柱状图
+const barCtx = document.getElementById('profitBar');
+if (barCtx) {
+  const chartData = {{ profit_chart|tojson }};
+  new Chart(barCtx, {
+    type: 'bar',
+    data: {
+      labels: chartData.labels,
+      datasets: [{
+        label: '利润 (元)',
+        data: chartData.profits,
+        backgroundColor: chartData.profits.map(function(v) { return v >= 0 ? '#059669' : '#dc2626'; }),
+        borderRadius: 3,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { display: false } },
+        y: { beginAtZero: true, grid: { color: '#e4eaeb' } }
+      }
+    }
+  });
+}
+</script>
+
+{% endblock %}

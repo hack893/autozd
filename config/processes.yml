@@ -1,0 +1,307 @@
+# ============================================================
+# 加工费率表
+# 每个工艺的加工单价（元/㎡），适用于材料费+加工费分离计价
+# 特殊计价（按个/按米）单独标注
+# ============================================================
+
+processes:
+  # ---- 雕刻类 ----
+  雕刻:
+    unit_price: 3.5
+    min_charge: 5
+    unit: sqm
+    note: "普通雕刻加工"
+  全彩雕刻:
+    unit_price: 5.2
+    min_charge: 5
+    unit: sqm
+    note: ""
+  双色板雕刻:
+    unit_price: 46
+    min_charge: 5
+    unit: sqm
+    note: "双色板特殊材料+雕刻"
+  PVC金色雕刻:
+    unit_price: 15
+    min_charge: 5
+    unit: sqm
+    note: "金色板材雕刻"
+  透明亚克力雕刻:
+    unit_price: 7.0
+    min_charge: 5
+    unit: sqm
+    note: "透明亚克力雕刻"
+  亚克力彩色雕刻:
+    unit_price: 7.0
+    min_charge: 5
+    unit: sqm
+    note: "彩色亚克力雕刻"
+  亚克力雕刻:
+    unit_price: 7.0
+    min_charge: 5
+    unit: sqm
+    note: "亚克力雕刻通用"
+  白亚克力雕刻:
+    unit_price: 7.0
+    min_charge: 5
+    unit: sqm
+    note: ""
+  有机板雕刻:
+    unit_price: 7.0
+    min_charge: 5
+    unit: sqm
+    note: ""
+  金粉亚克力雕刻:
+    unit_price: 7.0
+    min_charge: 5
+    unit: sqm
+    note: ""
+  布金亚克力雕刻:
+    unit_price: 7.0
+    min_charge: 5
+    unit: sqm
+    note: ""
+  乳白亚克力雕刻:
+    unit_price: 7.0
+    min_charge: 5
+    unit: sqm
+    note: ""
+  发光字板雕刻:
+    unit_price: 26.74
+    min_charge: 5
+    unit: sqm
+    note: ""
+
+  # ---- UV打印类 ----
+  UV打印:
+    unit_price: 10
+    min_charge: 5
+    unit: sqm
+    note: "纯UV打印加工"
+  UV打白:
+    unit_price: 15
+    min_charge: 5
+    unit: sqm
+    note: "UV打白底"
+  金属UV打印:
+    unit_price: 15
+    min_charge: 5
+    unit: sqm
+    note: "金属材料UV打印"
+  UV打印+雕刻:
+    unit_price: 12
+    min_charge: 5
+    unit: sqm
+    note: "UV打印+雕刻组合"
+  UV打印+膜:
+    unit_price: 18.7
+    min_charge: 5
+    unit: sqm
+    note: "UV打印+覆膜"
+  亚克力背打印:
+    unit_price: 18
+    min_charge: 5
+    unit: sqm
+    note: "亚克力背打印+雕刻"
+  亚克力打印:
+    unit_price: 15
+    min_charge: 5
+    unit: sqm
+    note: "亚克力平板打印"
+  发光字板打印:
+    unit_price: 15
+    min_charge: 5
+    unit: sqm
+    note: "发光字专用板打印"
+  UV打印(两遍):
+    unit_price: 30
+    min_charge: 5
+    unit: sqm
+    note: "UV打印两遍"
+  发光字无边板:
+    unit_price: 51
+    min_charge: 5
+    unit: sqm
+    note: "无边发光字板(两遍)"
+
+  # ---- 腐蚀牌 ----
+  腐蚀牌:
+    unit_price: 0
+    min_charge: 0
+    unit: piece
+    note: "按个计价，不按面积"
+  不锈钢腐蚀牌30*240:
+    unit_price: 110
+    min_charge: 0
+    unit: piece
+    note: "固定规格按个"
+  不锈钢腐蚀牌40*240:
+    unit_price: 140
+    min_charge: 0
+    unit: piece
+    note: "固定规格按个"
+  不锈钢腐蚀牌40*60平:
+    unit_price: 40
+    min_charge: 0
+    unit: piece
+    note: "固定规格按个"
+  不锈钢腐蚀牌孤面:
+    unit_price: 45
+    min_charge: 0
+    unit: piece
+    note: "固定规格按个"
+
+  # ---- 冷裱类 ----
+  冷裱:
+    unit_price: 8.7
+    min_charge: 5
+    unit: sqm
+    note: ""
+  覆膜:
+    unit_price: 8.7
+    min_charge: 5
+    unit: sqm
+    note: "表面覆膜增亮"
+  KT字模:
+    unit_price: 5.6
+    min_charge: 5
+    unit: sqm
+    note: ""
+  双面胶:
+    unit_price: 13.4
+    min_charge: 5
+    unit: sqm
+    note: "36元一张"
+  海绵双面胶:
+    unit_price: 14
+    min_charge: 5
+    unit: sqm
+    note: ""
+  晶彩格:
+    unit_price: 12
+    min_charge: 5
+    unit: sqm
+    note: "反光贴"
+
+  # ---- 喷绘写真类 ----
+  喷绘:
+    unit_price: 20
+    min_charge: 5
+    unit: sqm
+    note: "普通喷绘"
+  喷绘打印:
+    unit_price: 5
+    min_charge: 5
+    unit: sqm
+    note: ""
+  写真:
+    unit_price: 14
+    min_charge: 5
+    unit: sqm
+    note: "户外写真"
+
+  # ---- 其他 ----
+  亚克力折弯:
+    unit_price: 3
+    min_charge: 0
+    unit: piece
+    note: "按个"
+  勾边字:
+    unit_price: 100
+    min_charge: 0
+    unit: sqm
+    note: "含材料"
+  条幅:
+    unit_price: 3
+    min_charge: 10
+    unit: meter
+    note: "按米"
+  黑框:
+    unit_price: 10
+    min_charge: 0
+    unit: piece
+    note: "10元3个"
+  配件:
+    unit_price: 0
+    min_charge: 0
+    unit: piece
+    note: "按个报价"
+
+# 文件名→工艺 映射规则（按关键词长度优先匹配）
+process_match_rules:
+  - keywords: ["UV打印+雕刻", "UV打印雕刻", "UV打印_雕刻"]
+    process: UV打印+雕刻
+  - keywords: ["UV打印+膜", "UV打印膜", "打印+膜", "打印膜"]
+    process: UV打印+膜
+  - keywords: ["UV打白"]
+    process: UV打白
+  - keywords: ["金属UV", "金属UV打印"]
+    process: 金属UV打印
+  - keywords: ["背打印", "背打印+雕刻"]
+    process: 亚克力背打印
+  - keywords: ["UV打印(两遍)", "UV打印两遍", "两遍UV", "UV印打两遍", "_UV印打两遍"]
+    process: UV打印(两遍)
+  - keywords: ["无边板", "无边字"]
+    process: 发光字无边板
+  - keywords: ["发光字专用", "发光字板打印", "发光字板UV打印", "发光字板_UV打印"]
+    process: 发光字板打印
+  - keywords: ["发光字板雕刻"]
+    process: 发光字板雕刻
+  - keywords: ["UV打印", "UV", "_打印", "打印"]
+    process: UV打印
+  - keywords: ["全彩雕刻", "全彩"]
+    process: 全彩雕刻
+  - keywords: ["双色板"]
+    process: 双色板雕刻
+  - keywords: ["金色", "金色雕刻"]
+    process: PVC金色雕刻
+  - keywords: ["亚克力彩色"]
+    process: 亚克力彩色雕刻
+  - keywords: ["金粉亚克力"]
+    process: 金粉亚克力雕刻
+  - keywords: ["布金亚克力"]
+    process: 布金亚克力雕刻
+  - keywords: ["乳白亚克力"]
+    process: 乳白亚克力雕刻
+  - keywords: ["白亚克力"]
+    process: 白亚克力雕刻
+  - keywords: ["有机板"]
+    process: 有机板雕刻
+  - keywords: ["亚克力打印", "亚克力打印+雕刻"]
+    process: 亚克力打印
+  - keywords: ["亚克力雕刻", "亚克力"]
+    process: 亚克力雕刻
+  - keywords: ["亚克力折弯"]
+    process: 亚克力折弯
+  - keywords: ["勾边字"]
+    process: 勾边字
+  - keywords: ["水晶膜"]
+    process: 冷裱
+  - keywords: ["覆膜", "膜"]
+    process: 覆膜
+  - keywords: ["KT"]
+    process: KT字模
+  - keywords: ["双面胶"]
+    process: 双面胶
+  - keywords: ["海绵双面胶"]
+    process: 海绵双面胶
+  - keywords: ["晶彩格"]
+    process: 晶彩格
+  - keywords: ["水晶板", "水晶底板"]
+    process: 雕刻
+  - keywords: ["不锈钢腐蚀", "腐蚀牌"]
+    process: 腐蚀牌
+  - keywords: ["喷绘打印"]
+    process: 喷绘打印
+  - keywords: ["写真"]
+    process: 写真
+  - keywords: ["喷绘"]
+    process: 喷绘
+  - keywords: ["雕刻"]
+    process: 雕刻
+  - keywords: ["黑框"]
+    process: 黑框
+  - keywords: ["条幅"]
+    process: 条幅
+  - keywords: ["广告钉"]
+    process: 配件

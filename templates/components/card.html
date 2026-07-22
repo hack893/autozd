@@ -1,0 +1,15 @@
+{% macro card(label, value, sub='', color='') %}
+<div class="card{% if color %} card-{{ color }}{% endif %}">
+    <div class="card-label">{{ label }}</div>
+    <div class="card-value">{{ value }}</div>
+    {% if sub %}<div class="card-sub">{{ sub }}</div>{% endif %}
+</div>
+{% endmacro %}
+
+{% macro card_grid(cards, cols=3) %}
+<div class="card-grid cols-{{ cols }}">
+    {% for c in cards %}
+    {{ card(c.label, c.value, c.sub, c.color) }}
+    {% endfor %}
+</div>
+{% endmacro %}

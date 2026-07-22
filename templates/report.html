@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>财务报表</h1>
+
+<div class="action-bar">
+    <form method="GET" style="display: flex; gap: 8px; align-items: center;">
+        <label>月份：</label>
+        <input name="month" class="form-control" value="{{ month }}" style="width: 130px;">
+        <button type="submit" class="btn btn-primary btn-sm">查看</button>
+    </form>
+    <a href="{{ url_for('report.monthly_pdf', month=month) }}" class="btn btn-success btn-sm">生成对账单PDF</a>
+</div>
+
+<div class="card-grid cols-3" style="margin-bottom: var(--space-lg);">
+    <div class="card"><div class="card-label">总应收</div><div class="card-value">{{ "%.0f"|format(total_billed) }}</div><div class="card-sub">{{ bill_count }} 笔</div></div>
+    <div class="card"><div class="card-label">总已收</div><div class="card-value">{{ "%.0f"|format(total_paid) }}</div><div class="card-sub">{{ payment_count }} 笔</div></div>
+    <div class="card"><div class="card-label">总未收</div><div class="card-value" style="color: {% if total_outstanding > 0 %}#e74c3c{% else %}#27ae60{% endif %};">{{ "%.0f"|format(total_outstanding) }}</div></div>
+</div>
+
+<!-- 图表区 -->
+<div class="card-grid cols-2" style="margin-bottom: var(--space-lg);">
+    <div class="card">
+        <div class="card-label">客户应收对比</div>
+        <div style="height: 260px;">
+            <canvas id="receivablesBar"></canvas>
+        </div>
+    </div>
+    <div class="card">
+        <div class="card-label">近12个月趋势</div>
+        <div style="height: 260px;">
+            <canvas id="monthlyTrend"></canvas>
+        </div>
+    </div>
+</div>
+
+{% if receivables %}
+<div class="table-wrap">
+<table>
+    <tr><th>客户</th><th>应收</th><th>已收</th><th>未收</th></tr>
+    {% for r in receivables %}
+    <tr>
+        <td>{{ r.customer_name }}</td>
+        <td>{{ "%.2f"|format(r.total_billed) }}</td>
+        <td>{{ "%.2f"|format(r.total_paid) }}</td>
+        <td style="color: {% if r.outstanding > 0 %}#e74c3c{% else %}#27ae60{% endif %};">{{ "%.2f"|format(r.outstanding) }}</td>
+    </tr>
+    {% endfor %}
+    <tr class="total-row">
+        <td>合计</td>
+        <td>{{ "%.2f"|format(total_billed) }}</td>
+        <td>{{ "%.2f"|format(total_paid) }}</td>
+        <td>{{ "%.2f"|format(total_outstanding) }}</td>
+    </tr>
+</table>
+</div>
+{% else %}
+<div class="empty-state">
+    <div class="empty-icon" aria-hidden="true">📈</div>
+    <div class="empty-text">{{ month }} 无数据</div>
+</div>
+{% endif %}
+
+<script>
+// 应收分组柱状图
+const barCtx = document.getElementById('receivablesBar');
+if (barCtx) {
+    const chartData = {{ receivables_chart|tojson }};
+    new Chart(barCtx, {
+        type: 'bar',
+        data: {
+            labels: chartData.labels,
+            datasets: [
+                { label: '应收', data: chartData.billed, backgroundColor: '#0f766e', borderRadius: 3 },
+                { label: '已收', data: chartData.paid, backgroundColor: '#059669', borderRadius: 3 },
+                { label: '未收', data: chartData.outstanding, backgroundColor: '#dc2626', borderRadius: 3 },
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { position: 'top', labels: { font: { size: 11 }, boxWidth: 12 } }
+            },
+            scales: {
+                x: { grid: { display: false } },
+                y: { beginAtZero: true, grid: { color: '#e4eaeb' } }
+            }
+        }
+    });
+}
+// 月度趋势折线图
+const trendCtx = document.getElementById('monthlyTrend');
+if (trendCtx) {
+    new Chart(trendCtx, {
+        type: 'line',
+        data: {
+            labels: {{ monthly_labels|tojson }},
+            datasets: [
+                { label: '应收', data: {{ monthly_billed|tojson }}, borderColor: '#0f766e', tension: 0.3, fill: false },
+                { label: '已收', data: {{ monthly_paid|tojson }}, borderColor: '#059669', tension: 0.3, fill: false },
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { position: 'top', labels: { font: { size: 11 }, boxWidth: 12 } }
+            },
+            scales: {
+                x: { grid: { display: false } },
+                y: { beginAtZero: true, grid: { color: '#e4eaeb' } }
+            },
+            interaction: { mode: 'index', intersect: false }
+        }
+    });
+}
+</script>
+
+{% endblock %}

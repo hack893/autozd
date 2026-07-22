@@ -1,0 +1,6 @@
+{
+  "extends": "local",
+  "enabledPlugins": {
+    "ecc@ecc": true
+  }
+}

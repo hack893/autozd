@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>设置</h1>
+
+{% if message %}
+<div class="alert alert-success">{{ message }}</div>
+{% endif %}
+
+<form method="POST" style="max-width: 600px;">
+    <h2 style="font-size: 16px; margin: 20px 0 12px;">定时任务</h2>
+    <div class="form-group">
+        <label>每日运行时间</label>
+        <input name="daily_time" class="form-control" value="{{ s.schedule.daily_time }}">
+        <small style="color: #95a5a6;">格式 HH:MM，运行 python main.py schedule-setup 生效</small>
+    </div>
+
+    <h2 style="font-size: 16px; margin: 20px 0 12px;">文件目录</h2>
+    <div class="form-group">
+        <label>照片源目录</label>
+        <input name="bills_dir" class="form-control" value="{{ s.paths.bills_dir }}">
+        <small style="color: #95a5a6;">放JPG照片的文件夹路径，支持 D:\照片 或 \\server\share</small>
+    </div>
+
+    <h2 style="font-size: 16px; margin: 20px 0 12px;">公司信息</h2>
+    <div class="form-group">
+        <label>公司名</label>
+        <input name="company_name" class="form-control" value="{{ s.company.name }}">
+    </div>
+    <div class="form-group">
+        <label>电话</label>
+        <input name="company_phone" class="form-control" value="{{ s.company.phone }}">
+    </div>
+
+    <h2 style="font-size: 16px; margin: 20px 0 12px;">LLM 配置</h2>
+    <div class="form-group">
+        <label>
+            <input type="checkbox" name="llm_anomaly_detection" {% if s.llm.anomaly_detection|default(true) %}checked{% endif %}>
+            启用 LLM 异常检测
+        </label>
+        <small style="color: #95a5a6; display: block;">
+            关闭后，不再用 LLM 检查价格/计算是否异常，减少误报和 API 费用。
+            硬编码规则（尺寸异常、金额异常等）不受影响。
+        </small>
+    </div>
+    <div class="form-group">
+        <label>提供商</label>
+        <select name="llm_provider" class="form-control">
+            <option value="deepseek" {% if s.llm.provider == 'deepseek' %}selected{% endif %}>DeepSeek</option>
+            <option value="dashscope" {% if s.llm.provider == 'dashscope' %}selected{% endif %}>通义千问</option>
+            <option value="openai" {% if s.llm.provider == 'openai' %}selected{% endif %}>OpenAI</option>
+        </select>
+    </div>
+    <div class="form-group">
+        <label>API Key</label>
+        <input name="llm_api_key" class="form-control" value="{{ s.llm.api_key }}">
+    </div>
+    <div class="form-group">
+        <label>模型</label>
+        <input name="llm_model" class="form-control" value="{{ s.llm.model }}">
+    </div>
+
+    <h2 style="font-size: 16px; margin: 20px 0 12px;">报价设置</h2>
+    <div class="form-group">
+        <label>有效期（天）</label>
+        <input name="valid_days" type="number" class="form-control" value="{{ s.quoting.valid_days }}">
+    </div>
+
+    <h2 style="font-size: 16px; margin: 20px 0 12px;">飞书通知</h2>
+    <div class="form-group">
+        <label>Webhook URL（推送日报用）</label>
+        <input name="webhook_url" class="form-control" value="{{ s.feishu.webhook_url }}">
+    </div>
+
+    <h2 style="font-size: 16px; margin: 20px 0 12px;">飞书机器人（群聊自动回复）</h2>
+    <div class="form-group">
+        <label>
+            <input type="checkbox" name="feishu_enabled" {% if s.feishu.app and s.feishu.app.enabled %}checked{% endif %}>
+            启用飞书机器人
+        </label>
+        <small style="color: #95a5a6; display: block;">开启后，机器人在群内自动回复报价、查欠款等</small>
+    </div>
+    <div class="form-group">
+        <label>App ID</label>
+        <input name="feishu_app_id" class="form-control" value="{{ s.feishu.app.app_id if s.feishu.app else '' }}">
+    </div>
+    <div class="form-group">
+        <label>App Secret</label>
+        <input name="feishu_app_secret" type="password" class="form-control" value="{{ s.feishu.app.app_secret if s.feishu.app else '' }}">
+    </div>
+    <div class="form-group">
+        <label>群聊 ID</label>
+        <input name="feishu_group_chat_id" class="form-control" value="{{ s.feishu.app.group_chat_id if s.feishu.app else '' }}">
+        <small style="color: #95a5a6;">格式如 oc_xxxxxxxxxxxxxxxxxxxxxxxxxxxxx</small>
+    </div>
+
+    <h2 style="font-size: 16px; margin: 30px 0 12px;">📊 成本设置（用于利润分析）</h2>
+    <div class="form-group">
+        <label>年租金（元）</label>
+        <input name="cost_annual_rent" type="number" class="form-control" value="{{ s.costs.annual_rent if s.costs else 0 }}">
+        <small>按天分摊到每日成本</small>
+    </div>
+    <div class="form-group">
+        <label>月电费（元）</label>
+        <input name="cost_monthly_electricity" type="number" class="form-control" value="{{ s.costs.monthly_electricity if s.costs else 0 }}">
+    </div>
+    <div class="form-group">
+        <label>墨水成本（元/㎡）</label>
+        <input name="cost_ink_per_sqm" type="number" step="0.01" class="form-control" value="{{ s.costs.ink_per_sqm if s.costs else 0 }}">
+        <small>按实际打印面积计算墨水消耗</small>
+    </div>
+    <div class="form-group">
+        <label>月人工（元）</label>
+        <input name="cost_monthly_labor" type="number" class="form-control" value="{{ s.costs.monthly_labor if s.costs else 0 }}">
+        <small>没有请工人填 0</small>
+    </div>
+    <div class="form-group">
+        <label>其他月支出（元）</label>
+        <input name="cost_monthly_other" type="number" class="form-control" value="{{ s.costs.monthly_other if s.costs else 0 }}">
+        <small>耗材、设备折旧等</small>
+    </div>
+
+    <button type="submit" class="btn btn-primary mt-4">保存设置</button>
+</form>
+{% endblock %}

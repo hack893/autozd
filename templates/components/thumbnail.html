@@ -1,0 +1,10 @@
+{% macro thumbnail(bid, size=50) %}
+<div class="thumb-cell" data-bid="{{ bid }}" tabindex="0"
+     title="选中后 Ctrl+V 粘贴截图"
+     style="width:{{ size }}px;height:{{ size }}px;">
+    <img src="{{ url_for('api_bills.bill_thumbnail', bid=bid) }}"
+         alt="" style="width:{{ size }}px;height:{{ size }}px;object-fit:cover;display:block;border-radius:3px;"
+         onerror="this.style.display='none';this.parentElement.classList.add('no-thumb')">
+    <div class="thumb-paste-hint">📷<br>粘贴</div>
+</div>
+{% endmacro %}

@@ -1,0 +1,6 @@
+{% macro alert(type, message) %}
+<div class="alert alert-{{ type }}" role="alert">
+    <span aria-hidden="true">{% if type == 'success' %}✅{% elif type == 'warning' %}⚠️{% elif type == 'danger' %}🚨{% elif type == 'info' %}💡{% endif %}</span>
+    <span>{{ message }}</span>
+</div>
+{% endmacro %}

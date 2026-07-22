@@ -1,0 +1,426 @@
+{% extends "base.html" %}
+{% block title %}账单列表{% endblock %}
+{% block content %}
+
+<h1 class="page-title">📋 账单列表
+    {% if total > 0 %}
+    <span style="font-size:14px;font-weight:400;color:var(--color-text-muted);margin-left:12px;">
+        共 {{ total }} 条
+    </span>
+    {% endif %}
+</h1>
+
+<!-- 统计栏 -->
+{% if rows %}
+{% set total_amount = rows|sum(attribute='amount') %}
+<div class="card-grid cols-3" style="margin-bottom: var(--space-lg);">
+    <div class="card">
+        <div class="card-label">当前筛选</div>
+        <div class="card-value">{{ total }}</div>
+        <div class="card-sub">条记录</div>
+    </div>
+    <div class="card">
+        <div class="card-label">总金额</div>
+        <div class="card-value">¥{{ "%.0f"|format(total_amount) }}</div>
+        <div class="card-sub">本页</div>
+    </div>
+    <div class="card">
+        <div class="card-label">页数</div>
+        <div class="card-value">{{ pages }}</div>
+        <div class="card-sub">
+            <select onchange="location.href=this.value" style="font-size:11px;padding:2px 4px;border:1px solid var(--color-border);border-radius:3px;">
+                <option value="?date_from={{ date_from }}&date_to={{ date_to }}&customer={{ customer }}&status={{ status }}&per_page=20" {% if per_page == 20 %}selected{% endif %}>每页 20 条</option>
+                <option value="?date_from={{ date_from }}&date_to={{ date_to }}&customer={{ customer }}&status={{ status }}&per_page=50" {% if per_page == 50 %}selected{% endif %}>每页 50 条</option>
+                <option value="?date_from={{ date_from }}&date_to={{ date_to }}&customer={{ customer }}&status={{ status }}&per_page=100" {% if per_page == 100 %}selected{% endif %}>每页 100 条</option>
+            </select>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- 筛选栏 -->
+<form class="action-bar" method="GET" action="{{ url_for('bills.bills_page') }}">
+    <input type="date" class="form-input" name="date_from" value="{{ date_from }}"
+           style="max-width:145px;" placeholder="开始日期">
+    <input type="date" class="form-input" name="date_to" value="{{ date_to }}"
+           style="max-width:145px;" placeholder="结束日期">
+    <input type="month" class="form-input" name="month_jump"
+           style="max-width:145px;"
+           onchange="var d=this.value;if(d){document.querySelector('[name=date_from]').value=d+'-01';var e=new Date(d);e.setMonth(e.getMonth()+1);e.setDate(0);document.querySelector('[name=date_to]').value=e.toISOString().slice(0,10);this.form.submit();}"
+           placeholder="跳转到月">
+    <input type="text" class="form-input" name="customer" value="{{ customer }}"
+           style="max-width:130px;" placeholder="客户名">
+    <select class="form-select" name="status" style="max-width:110px;">
+        <option value="">所有状态</option>
+        <option value="draft" {% if status == 'draft' %}selected{% endif %}>待确认</option>
+        <option value="confirmed" {% if status == 'confirmed' %}selected{% endif %}>已确认</option>
+    </select>
+    <input type="hidden" name="per_page" value="{{ per_page }}">
+    <button class="btn btn-primary btn-sm" type="submit">🔍 筛选</button>
+    <a href="{{ url_for('bills.bills_page') }}" class="btn btn-outline btn-sm">重置</a>
+    <button type="button" class="btn btn-outline btn-sm" onclick="App.Bills.showCreateModal()" style="margin-left:auto;">➕ 手动下单</button>
+</form>
+
+<!-- 账单表格 -->
+{% if rows %}
+<div style="margin-bottom: var(--space-sm); display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+    <button class="btn btn-danger btn-sm" onclick="batchDelete()" id="btnBatchDelete" disabled>
+        🗑️ 批量删除 (<span id="selectedCount">0</span>)
+    </button>
+    <label style="font-size: 13px; color: var(--color-text-muted);">
+        <input type="checkbox" onchange="toggleAll(this)"> 全选
+    </label>
+</div>
+<div class="table-wrap">
+<table>
+    <thead>
+        <tr>
+            <th style="width: 36px;"></th>
+            <th>日期</th>
+            <th style="width:60px;">图片</th>
+            <th>客户</th>
+            <th>工艺/规格</th>
+            <th>数量</th>
+            <th>金额</th>
+            <th>成本</th>
+            <th>利润</th>
+            <th>状态</th>
+            <th style="width:80px;">操作</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for b in rows %}
+        <tr>
+            <td><input type="checkbox" class="bill-check" value="{{ b.id }}" onchange="updateBatchBtn()"></td>
+            <td>{{ b.bill_date }}</td>
+            <td>
+                <div class="thumb-cell" data-bid="{{ b.id }}" tabindex="0"
+                     title="选中后 Ctrl+V 粘贴截图"
+                     style="width:50px;height:50px;border-radius:4px;border:1px dashed var(--color-border);background:var(--color-bg);display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:pointer;position:relative;">
+                    <img src="{{ url_for('api_bills.bill_thumbnail', bid=b.id) }}"
+                         alt=""
+                         style="width:50px;height:50px;object-fit:cover;display:block;border-radius:3px;"
+                         onerror="this.style.display='none';this.parentElement.classList.add('no-thumb')">
+                    <div class="thumb-paste-hint" style="font-size:10px;color:var(--color-text-muted);text-align:center;line-height:1.2;display:none;">
+                        📷<br>粘贴
+                    </div>
+                </div>
+            </td>
+            <td><strong>{{ b.customer_name }}</strong></td>
+            <td>
+              <span style="font-size:12px;">{{ b.source_file }}</span>
+              {% if b.material_process %}<br><small style="color:var(--color-text-muted);font-size:11px;">{{ b.material_process }}
+              {% if b.width_cm %}{{ "%.0f"|format(b.width_cm) }}x{{ "%.0f"|format(b.height_cm) }}{% endif %}
+              {% if b.thickness_mm %} 厚{{ b.thickness_mm }}mm{% endif %}</small>{% endif %}
+            </td>
+            <td>{{ b.quantity }}</td>
+            <td>¥{{ "%.2f"|format(b.amount) }}</td>
+            <td style="color:var(--color-text-muted);font-size:12px;">¥{{ "%.2f"|format(b._mat_cost|default(0)) }}</td>
+            <td style="color:{% if b._profit|default(0) >= 0 %}var(--color-green){% else %}var(--color-red){% endif %};font-weight:500;">
+                ¥{{ "%.2f"|format(b._profit|default(0)) }}
+            </td>
+            <td>
+                <span class="badge badge-{{ 'pending' if b.status == 'draft' else b.status }}">{{ b.status|status_cn }}</span>
+            </td>
+            <td style="white-space:nowrap;">
+                {% if b.status == 'draft' %}
+                <button class="btn btn-sm btn-success" onclick="confirmOne({{ b.id }})" style="padding:2px 10px;">确认</button>
+                {% else %}
+                <button class="btn btn-sm btn-outline" onclick="resetBill({{ b.id }})" style="padding:2px 10px;">重置</button>
+                {% endif %}
+                <button class="btn btn-sm btn-danger" onclick="deleteBill({{ b.id }})" style="padding:2px 10px;">删除</button>
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+</div>
+
+<!-- 分页 -->
+{% if pages > 1 %}
+{% set qs = "date_from=" + date_from + "&date_to=" + date_to + "&customer=" + customer + "&status=" + status + "&per_page=" + per_page|string %}
+<div class="action-bar" style="justify-content:center; margin-top:var(--space-md);">
+    <a href="{{ url_for('bills.bills_page', date_from=date_from, date_to=date_to, customer=customer, status=status, per_page=per_page, page=1) }}"
+       class="btn btn-sm btn-outline{% if page <= 1 %} disabled{% endif %}">« 首页</a>
+    <a href="{{ url_for('bills.bills_page', date_from=date_from, date_to=date_to, customer=customer, status=status, per_page=per_page, page=page-1) }}"
+       class="btn btn-sm btn-outline{% if page <= 1 %} disabled{% endif %}">‹ 上一页</a>
+    <span style="font-size:13px;color:var(--color-text-muted);margin:0 12px;">
+        第 {{ page }} / {{ pages }} 页</span>
+    <a href="{{ url_for('bills.bills_page', date_from=date_from, date_to=date_to, customer=customer, status=status, per_page=per_page, page=page+1) }}"
+       class="btn btn-sm btn-outline{% if page >= pages %} disabled{% endif %}">下一页 ›</a>
+    <a href="{{ url_for('bills.bills_page', date_from=date_from, date_to=date_to, customer=customer, status=status, per_page=per_page, page=pages) }}"
+       class="btn btn-sm btn-outline{% if page >= pages %} disabled{% endif %}">末页 »</a>
+</div>
+{% endif %}
+
+{% else %}
+<div class="empty-state">
+    <div class="empty-icon">📋</div>
+    <div class="empty-text">暂无符合条件的账单</div>
+    <div class="empty-hint">调整筛选条件后重试</div>
+</div>
+{% endif %}
+
+<!-- 右键菜单 -->
+<div class="ctx-menu" id="thumbCtxMenu">
+    <div class="ctx-menu-item" data-action="paste">📷 粘贴截图</div>
+    <div class="ctx-menu-item" data-action="select">🖼️ 选择图片</div>
+    <div class="ctx-menu-item danger" id="ctxDelete" data-action="delete">🗑️ 删除缩略图</div>
+</div>
+<input type="file" id="thumbFileInput" accept="image/*" style="display:none">
+
+<!-- 手动下单弹窗 -->
+<div id="createModal" class="modal-overlay" style="display:none;">
+  <div class="modal-box" style="width:560px;">
+    <h3>➕ 手动添加订单</h3>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+      <label style="grid-column:1/-1; font-size:13px; font-weight:500; color:var(--color-text-secondary);">
+        客户名 <span style="color:var(--color-danger)">*</span>
+      </label>
+      <div style="grid-column:1/-1; position:relative;">
+        <input id="createCustomer" class="form-input" placeholder="输入客户名，支持自动补全" autocomplete="off">
+        <div id="createCustomerDropdown" style="position:absolute;top:100%;left:0;right:0;background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-sm);max-height:160px;overflow-y:auto;display:none;z-index:10;box-shadow:var(--shadow-md);"></div>
+      </div>
+      <label style="font-size:13px; color:var(--color-text-secondary);">日期</label>
+      <label style="font-size:13px; color:var(--color-text-secondary);">数量</label>
+      <input id="createDate" type="date" class="form-input">
+      <input id="createQty" type="number" class="form-input" value="1" min="1">
+      <label style="grid-column:1/-1; font-size:13px; font-weight:500; color:var(--color-text-secondary);">材料工艺</label>
+      <input id="createMp" class="form-input" style="grid-column:1/-1;" placeholder="如: UV打印_120x80cm 或 亚克力60x90x3mm">
+      <label style="font-size:13px; color:var(--color-text-secondary);">宽 (cm)</label>
+      <label style="font-size:13px; color:var(--color-text-secondary);">高 (cm)</label>
+      <input id="createWidth" type="number" step="0.1" class="form-input">
+      <input id="createHeight" type="number" step="0.1" class="form-input">
+      <label style="font-size:13px; color:var(--color-text-secondary);">厚度 (mm)</label>
+      <label style="font-size:13px; color:var(--color-text-secondary);">金额 (元)</label>
+      <input id="createThick" type="number" step="0.1" class="form-input">
+      <div style="display:flex; gap:8px;">
+        <input id="createAmount" type="number" step="0.01" class="form-input" style="flex:1; font-size:14px; font-weight:600;">
+        <button class="btn btn-outline btn-sm" onclick="App.Bills.createRecalc()" id="btnCreateRecalc" style="white-space:nowrap;">按尺寸算价</button>
+      </div>
+      <div id="createRecalcDetail" style="grid-column:1/-1; font-size:11px; color:var(--color-text-muted); min-height:0;"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="App.Bills.cancelCreate()">取消</button>
+      <button class="btn btn-primary" onclick="App.Bills.submitCreate()">✅ 创建订单</button>
+    </div>
+  </div>
+</div>
+
+<script>
+function confirmOne(bid) {
+    fetch('/bills/' + bid + '/confirm', { method: 'POST' })
+        .then(function(r){ return r.json(); })
+        .then(function(d){ if(d.success) location.reload(); });
+}
+function resetBill(bid) {
+    if (!confirm('重置为待确认？')) return;
+    fetch('/bills/' + bid + '/reset', { method: 'POST' })
+        .then(function(r){ return r.json(); })
+        .then(function(d){ if(d.success) location.reload(); });
+}
+function deleteBill(bid) {
+    if (!confirm('确定删除此订单吗？')) return;
+    fetch('/bills/' + bid + '/delete', { method: 'POST' })
+        .then(function(r){ return r.json(); })
+        .then(function(d){ if(d.success) location.reload(); else alert('删除失败'); });
+}
+
+// === 缩略图操作：粘贴 / 右键菜单 ===
+var _ctxBid = null;
+
+function uploadThumb(bid, file, cell) {
+    if (!file || !file.type.startsWith('image/')) return;
+    cell.classList.add('uploading');
+    var reader = new FileReader();
+    reader.onload = function(ev) {
+        fetch('/api/bills/' + bid + '/thumbnail', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ image: ev.target.result })
+        })
+        .then(function(r) { return r.json(); })
+        .then(function(d) {
+            if (d.success) {
+                cell.classList.remove('no-thumb', 'uploading');
+                var img = cell.querySelector('img');
+                if (!img) {
+                    img = document.createElement('img');
+                    img.alt = '';
+                    img.style.cssText = 'width:50px;height:50px;object-fit:cover;display:block;border-radius:3px;';
+                    cell.insertBefore(img, cell.firstChild);
+                }
+                img.src = '/api/bills/' + bid + '/thumbnail?' + Date.now();
+                img.onerror = null;
+                img.style.display = 'block';
+            } else {
+                cell.classList.remove('uploading');
+            }
+        })
+        .catch(function() { cell.classList.remove('uploading'); });
+    };
+    reader.readAsDataURL(file);
+}
+
+function deleteThumb(bid, cell) {
+    fetch('/api/bills/' + bid + '/thumbnail', { method: 'DELETE' })
+    .then(function(r) { return r.json(); })
+    .then(function(d) {
+        if (d.success) {
+            cell.classList.add('no-thumb');
+            var img = cell.querySelector('img');
+            if (img) img.style.display = 'none';
+        }
+    });
+}
+
+document.addEventListener('paste', function(e) {
+    var cell = document.activeElement;
+    if (!cell || !cell.classList.contains('thumb-cell')) return;
+    var bid = cell.dataset.bid;
+    if (!bid) return;
+    var file = e.clipboardData && e.clipboardData.files && e.clipboardData.files[0];
+    if (!file) return;
+    e.preventDefault();
+    uploadThumb(bid, file, cell);
+});
+
+document.addEventListener('contextmenu', function(e) {
+    var cell = e.target.closest('.thumb-cell');
+    var menu = document.getElementById('thumbCtxMenu');
+    if (!cell || !menu) return;
+    e.preventDefault();
+    _ctxBid = cell.dataset.bid;
+    var hasThumb = !cell.classList.contains('no-thumb');
+    document.getElementById('ctxDelete').style.display = hasThumb ? '' : 'none';
+    menu.style.left = e.clientX + 'px';
+    menu.style.top = e.clientY + 'px';
+    menu.style.display = 'block';
+});
+document.addEventListener('click', function(e) {
+    var cell = e.target.closest('.thumb-cell');
+    if (cell) cell.focus();
+    if (!e.target.closest('.ctx-menu')) {
+        document.getElementById('thumbCtxMenu').style.display = 'none';
+    }
+});
+document.getElementById('thumbCtxMenu').addEventListener('click', function(e) {
+    var item = e.target.closest('.ctx-menu-item');
+    if (!item || !_ctxBid) return;
+    var action = item.dataset.action;
+    this.style.display = 'none';
+    var cell = document.querySelector('.thumb-cell[data-bid="' + _ctxBid + '"]');
+    if (!cell) return;
+    if (action === 'paste') {
+        cell.focus();
+    } else if (action === 'select') {
+        var input = document.getElementById('thumbFileInput');
+        input.value = '';
+        input.click();
+        input.onchange = function() {
+            if (input.files && input.files[0]) {
+                uploadThumb(_ctxBid, input.files[0], cell);
+            }
+        };
+    } else if (action === 'delete') {
+        deleteThumb(_ctxBid, cell);
+    }
+});
+
+function updateBatchBtn() {
+    var checks = document.querySelectorAll('.bill-check:checked');
+    var count = checks.length;
+    var btn = document.getElementById('btnBatchDelete');
+    if (btn) {
+        document.getElementById('selectedCount').textContent = count;
+        btn.disabled = count === 0;
+    }
+}
+function toggleAll(el) {
+    document.querySelectorAll('.bill-check').forEach(function(c) { c.checked = el.checked; });
+    updateBatchBtn();
+}
+function batchDelete() {
+    var ids = [];
+    document.querySelectorAll('.bill-check:checked').forEach(function(c) { ids.push(c.value); });
+    if (ids.length === 0) return;
+    if (!confirm('确定删除选中的 ' + ids.length + ' 条订单吗？此操作不可撤销。')) return;
+    fetch('/api/bills/delete-batch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids: ids })
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(d) {
+        if (d.success) { location.reload(); }
+        else { alert('删除失败'); }
+    })
+    .catch(function() { alert('请求失败'); });
+}
+</script>
+
+<!-- 缩略图 Lightbox -->
+<div class="thumb-lightbox" id="thumbLightbox"><img id="thumbLightboxImg" src="" alt=""></div>
+
+<script>
+// === 缩略图双击放大 (Lightbox) ===
+(function() {
+    var lb = document.getElementById('thumbLightbox');
+    var lbImg = document.getElementById('thumbLightboxImg');
+    if (!lb || !lbImg) return;
+
+    lb.addEventListener('click', function() { lb.classList.remove('show'); });
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape' && lb.classList.contains('show')) lb.classList.remove('show');
+    });
+
+    document.addEventListener('dblclick', function(e) {
+        var cell = e.target.closest('.thumb-cell');
+        if (!cell) return;
+        var img = cell.querySelector('img');
+        if (!img || !img.src || img.style.display === 'none') return;
+        lbImg.src = img.src.split('?')[0] + '?_=' + Date.now();
+        lb.classList.add('show');
+    });
+
+    // === 缩略图悬浮预览 ===
+    var popup = document.createElement('div');
+    popup.className = 'thumb-preview-popup';
+    var popupImg = document.createElement('img');
+    popup.appendChild(popupImg);
+    document.body.appendChild(popup);
+
+    var _hid = null;
+    document.addEventListener('mouseover', function(e) {
+        var cell = e.target.closest('.thumb-cell');
+        if (cell === _hid) return;
+        _hid = cell;
+        if (!cell) { popup.classList.remove('show'); return; }
+        var img = cell.querySelector('img');
+        if (!img || !img.src || img.style.display === 'none') { popup.classList.remove('show'); return; }
+        popupImg.src = img.src.split('?')[0];
+        popup.classList.add('show');
+        positionPreview(e);
+    });
+    document.addEventListener('mousemove', function(e) {
+        if (!popup.classList.contains('show')) return;
+        positionPreview(e);
+    });
+    document.addEventListener('mouseout', function(e) {
+        if (_hid && _hid.contains(e.relatedTarget)) return;
+        _hid = null;
+        popup.classList.remove('show');
+    });
+
+    function positionPreview(e) {
+        var pw = 280;
+        var x = e.clientX + 16, y = e.clientY + 16;
+        if (x + pw > window.innerWidth - 16) x = e.clientX - pw - 16;
+        if (y + 200 > window.innerHeight - 16) y = Math.max(8, window.innerHeight - 216);
+        popup.style.left = x + 'px';
+        popup.style.top = y + 'px';
+    }
+})();
+</script>
+
+{% endblock %}

@@ -1,0 +1,67 @@
+# ============================================================
+# 系统配置模板
+# 复制此文件为 settings.yml 并填入实际值
+# cp config/settings.example.yml config/settings.yml
+# ============================================================
+
+company:
+  address: ''
+  name: "您的公司名"
+  phone: "您的电话"
+
+feishu:
+  app:
+    app_id: "your-feishu-app-id"
+    app_secret: "your-feishu-app-secret"
+    enabled: false
+    group_chat_id: "your-group-chat-id"
+    poll_interval: 30
+    poll_timeout_minutes: 120
+  webhook_url: "https://open.feishu.cn/open-apis/bot/v2/hook/your-webhook-id"
+
+filename_parser:
+  dimension_unit: cm
+
+llm:
+  api_key: "your-deepseek-api-key"
+  max_tokens: 1024
+  model: deepseek-chat
+  provider: deepseek
+  temperature: 0.1
+
+paths:
+  # Docker 部署：NAS 通过 PVE LXC bind mount 到 /bills
+  bills_dir: "/bills"
+  # Docker 部署：volume 映射到宿主机，持久化
+  output_dir: /app/output
+
+quoting:
+  prefix: Q
+  valid_days: 7
+
+costs:
+  annual_rent: 15000
+  monthly_electricity: 230
+  ink_per_sqm: 2
+  monthly_labor: 0
+  monthly_other: 867
+
+schedule:
+  daily_time: '20:00'
+
+# AGENT 行为规则
+agent:
+  enabled: true
+  # 每天早上推送昨日简报
+  morning_report: "08:00"
+  # 文件轮询间隔（秒）
+  poll_interval: 10
+  # 飞书群聊交互（报价/查账/对账）
+  feishu_bot: true
+  # 自动确认白名单：红线客户是否自动确认（默认否）
+  auto_confirm_redline: false
+  # 价格偏差容忍度（默认0.2 = 20%）
+  price_tolerance: 0.2
+
+web:
+  secret_key: ""

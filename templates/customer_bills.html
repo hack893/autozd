@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block title %}{{ customer_name }} - 账单明细{% endblock %}
+{% block content %}
+
+<h1 class="page-title">📋 {{ customer_name }} - 账单明细</h1>
+
+<div class="action-bar" style="margin-bottom: var(--space-lg);">
+    <span style="font-size: 13px; color: var(--color-text-muted);">{{ month }}</span>
+    <a href="{{ url_for('payments.payments_page') }}" class="btn btn-outline btn-sm">← 返回收款管理</a>
+</div>
+
+{% if bills %}
+<div class="table-wrap">
+<table>
+    <thead>
+        <tr>
+            <th>日期</th>
+            <th style="width:60px;">图片</th>
+            <th>原文件名</th>
+            <th>数量</th>
+            <th>金额</th>
+            <th>状态</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for b in bills %}
+        <tr>
+            <td>{{ b.bill_date }}</td>
+            <td>
+                <a href="{{ url_for('api_bills.bill_image', bid=b.id) }}" target="_blank" title="点击查看原图">
+                    <img src="{{ url_for('api_bills.bill_thumbnail', bid=b.id) }}"
+                         alt="" style="width:50px;height:50px;object-fit:cover;border-radius:4px;border:1px solid var(--color-border);display:block;"
+                         onerror="this.style.display='none'">
+                </a>
+            </td>
+            <td style="font-size:12px;">{{ b.source_file or b.material_process }}</td>
+            <td>{{ b.quantity }}</td>
+            <td>¥{{ "%.2f"|format(b.amount) }}</td>
+            <td><span class="badge badge-{{ 'pending' if b.status == 'draft' else b.status }}">{{ b.status|status_cn }}</span></td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+</div>
+{% else %}
+<div class="empty-state">
+    <div class="empty-icon">📋</div>
+    <div class="empty-text">{{ month }} 暂无账单</div>
+</div>
+{% endif %}
+
+<!-- 缩略图 Lightbox -->
+<div class="thumb-lightbox" id="thumbLightbox"><img id="thumbLightboxImg" src="" alt=""></div>
+
+<script>
+(function() {
+    var lb = document.getElementById('thumbLightbox');
+    var lbImg = document.getElementById('thumbLightboxImg');
+    if (!lb || !lbImg) return;
+
+    lb.addEventListener('click', function() { lb.classList.remove('show'); });
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape' && lb.classList.contains('show')) lb.classList.remove('show');
+    });
+
+    document.addEventListener('dblclick', function(e) {
+        var a = e.target.closest('a[href*="bill_image"]');
+        if (!a) return;
+        e.preventDefault();
+        var img = a.querySelector('img');
+        if (!img || !img.src || img.style.display === 'none') return;
+        lbImg.src = a.href + '?_=' + Date.now();
+        lb.classList.add('show');
+    });
+
+    // 悬浮预览
+    var popup = document.createElement('div');
+    popup.className = 'thumb-preview-popup';
+    var popupImg = document.createElement('img');
+    popup.appendChild(popupImg);
+    document.body.appendChild(popup);
+
+    var _hid = null;
+    document.addEventListener('mouseover', function(e) {
+        var a = e.target.closest('a[href*="bill_image"]');
+        if (a === _hid) return;
+        _hid = a;
+        if (!a) { popup.classList.remove('show'); return; }
+        var img = a.querySelector('img');
+        if (!img || !img.src || img.style.display === 'none') { popup.classList.remove('show'); return; }
+        popupImg.src = a.href;
+        popup.classList.add('show');
+        positionPreview(e);
+    });
+    document.addEventListener('mousemove', function(e) {
+        if (!popup.classList.contains('show')) return;
+        positionPreview(e);
+    });
+    document.addEventListener('mouseout', function(e) {
+        if (_hid && _hid.contains(e.relatedTarget)) return;
+        _hid = null;
+        popup.classList.remove('show');
+    });
+
+    function positionPreview(e) {
+        var pw = 280;
+        var x = e.clientX + 16, y = e.clientY + 16;
+        if (x + pw > window.innerWidth - 16) x = e.clientX - pw - 16;
+        if (y + 200 > window.innerHeight - 16) y = Math.max(8, window.innerHeight - 216);
+        popup.style.left = x + 'px';
+        popup.style.top = y + 'px';
+    }
+})();
+</script>
+
+{% endblock %}
