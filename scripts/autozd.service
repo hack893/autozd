@@ -1,0 +1,35 @@
+[Unit]
+Description=自动账单系统 - AutoZD Billing Service
+After=network-online.target remote-fs.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+Group=root
+WorkingDirectory=/opt/autozd
+Environment=PATH=/opt/autozd/venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin
+Environment=PYTHONUNBUFFERED=1
+EnvironmentFile=-/opt/autozd/.env
+
+ExecStart=/opt/autozd/venv/bin/gunicorn \
+    --bind 0.0.0.0:8080 \
+    --workers 2 \
+    --threads 4 \
+    --worker-class=gthread \
+    --timeout 120 \
+    --access-logfile /opt/autozd/logs/gunicorn-access.log \
+    --error-logfile /opt/autozd/logs/gunicorn-error.log \
+    --log-level info \
+    --capture-output \
+    src.web_ui:app
+
+ExecReload=/bin/kill -HUP $MAINPID
+KillMode=mixed
+Restart=always
+RestartSec=10
+StartLimitBurst=5
+StartLimitIntervalSec=120
+
+[Install]
+WantedBy=multi-user.target

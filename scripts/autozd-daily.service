@@ -1,0 +1,14 @@
+[Unit]
+Description=自动账单系统 - 每日扫描
+Documentation=https://github.com/hack893/autozd
+After=network-online.target remote-fs.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+WorkingDirectory=/opt/autozd
+Environment=PATH=/opt/autozd/venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/opt/autozd/venv/bin/python3 /opt/autozd/main.py daily

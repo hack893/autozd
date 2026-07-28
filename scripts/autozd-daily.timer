@@ -1,0 +1,12 @@
+[Unit]
+Description=自动账单系统 - 每日定时扫描（20:05）
+Documentation=https://github.com/hack893/autozd
+
+[Timer]
+# 每天 20:05 执行自动扫描
+OnCalendar=*-*-* 20:05:00
+# 如果到点容器关机了，启动后立刻补跑
+Persistent=true
+
+[Install]
+WantedBy=timers.target

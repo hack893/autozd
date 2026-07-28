@@ -30,10 +30,12 @@ llm:
   temperature: 0.1
 
 paths:
-  # Docker 部署：NAS 通过 PVE LXC bind mount 到 /bills
+  # LXC 部署：NAS 通过 PVE 宿主 CIFS → bind mount 到容器 /bills
   bills_dir: "/bills"
-  # Docker 部署：volume 映射到宿主机，持久化
-  output_dir: /app/output
+  # LXC 部署：直接使用容器内的持久目录
+  output_dir: /opt/autozd/output
+  # 数据库持久化路径（项目外，更新代码拷项目不丢数据）
+  data_dir: /opt/autozd/data
 
 quoting:
   prefix: Q

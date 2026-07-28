@@ -1,6 +1,6 @@
 #!/bin/bash
 # ============================================================
-# 自动账单系统 — PVE 9.0 LXC + Docker 一键部署
+# 自动账单系统 — PVE 9.0 LXC 一键部署（纯 LXC，无 Docker）
 # ============================================================
 # 在 PVE 宿主的 Shell 中运行：
 #   bash scripts/deploy-pve.sh
@@ -43,17 +43,18 @@ PROJECT_REPO=${PROJECT_REPO:-""}
 
 NAS_SHARE=${NAS_SHARE:-"//192.168.11.50/打印文件"}
 NAS_MOUNT=${NAS_MOUNT:-"/mnt/nas/打印文件"}
+PVE_DATA_DIR=${PVE_DATA_DIR:-"/var/lib/autozd-data"}
 NAS_USER=${NAS_USER:-""}
 NAS_PASS=${NAS_PASS:-""}
 NAS_CRED_FILE="/etc/nas-cred"
 
 # ============================================================
 echo -e "\n${BOLD}============================================${NC}"
-echo -e "${BOLD}   自动账单系统 — PVE LXC 部署${NC}"
+echo -e "${BOLD}   自动账单系统 — PVE LXC 纯 LXC 部署${NC}"
 echo -e "${BOLD}============================================${NC}\n"
 
 # ---- Step 0: 收集信息 ----
-echo -e "${BOLD}[阶段 0/7] 配置信息收集${NC}\n"
+echo -e "${BOLD}[阶段 0/6] 配置信息收集${NC}\n"
 
 prompt "LXC 容器 ID [${CT_ID}]: "; read -r input; CT_ID=${input:-$CT_ID}
 prompt "容器名 [${CT_NAME}]: "; read -r input; CT_NAME=${input:-$CT_NAME}
@@ -74,7 +75,7 @@ echo ""
 prompt "项目 git 地址（留空则稍后手动传文件）: "; read -r input; PROJECT_REPO=${input:-$PROJECT_REPO}
 
 # ============================================================
-echo -e "\n${BOLD}[阶段 1/7] 安装系统依赖${NC}"
+echo -e "\n${BOLD}[阶段 1/6] 安装系统依赖${NC}"
 if ! command -v cifs-utils &>/dev/null; then
     apt-get update -qq && apt-get install -y -qq cifs-utils
     info "cifs-utils 已安装"
@@ -83,7 +84,7 @@ else
 fi
 
 # ============================================================
-echo -e "\n${BOLD}[阶段 2/7] 挂载 NAS 共享目录${NC}"
+echo -e "\n${BOLD}[阶段 2/6] 挂载 NAS 共享目录${NC}"
 
 cat > "$NAS_CRED_FILE" <<EOF
 username=$NAS_USER
@@ -118,7 +119,7 @@ if ! grep -q "$NAS_SHARE" /etc/fstab 2>/dev/null; then
 fi
 
 # ============================================================
-echo -e "\n${BOLD}[阶段 3/7] 准备 LXC 模板${NC}"
+echo -e "\n${BOLD}[阶段 3/6] 准备 LXC 模板${NC}"
 if ! pveam list "$CT_STORAGE" 2>/dev/null | grep -q "debian-12"; then
     info "正在下载 Debian 12 模板..."
     pveam update
@@ -129,12 +130,14 @@ else
 fi
 
 # ============================================================
-echo -e "\n${BOLD}[阶段 4/7] 创建 LXC 容器${NC}"
+echo -e "\n${BOLD}[阶段 4/6] 创建 LXC 容器${NC}"
 
 if pct list 2>/dev/null | grep -q "^$CT_ID "; then
     warn "容器 $CT_ID 已存在，跳过创建"
 else
     info "创建容器 $CT_ID ..."
+
+    # 关键变更：不需要 nesting=1（无 Docker），需要 cifs=1 透传 NAS
     pct create "$CT_ID" "$TEMPLATE" \
         --storage "$CT_STORAGE" \
         --memory "$CT_MEMORY" \
@@ -142,21 +145,31 @@ else
         --cores "$CT_CORES" \
         --net0 "name=eth0,bridge=${CT_BRIDGE},ip=${CT_IP}" \
         --unprivileged 0 \
-        --features "nesting=1" \
+        --features "keyctl=1,nfs=1,cifs=1" \
         --hostname "$CT_NAME"
     info "容器创建完成"
 fi
 
 # ============================================================
-echo -e "\n${BOLD}[阶段 5/7] 配置 LXC 容器${NC}"
+echo -e "\n${BOLD}[阶段 5/6] 配置 LXC 容器${NC}"
 
 LXC_CONF="/etc/pve/lxc/${CT_ID}.conf"
 
+# NAS bind mount（出厂的原始文件只读访问）
 if ! grep -q "^mp0:" "$LXC_CONF" 2>/dev/null; then
-    echo "mp0: ${NAS_MOUNT},mp=/bills" >> "$LXC_CONF"
-    info "NAS bind mount 已添加到 LXC 配置"
+    echo "mp0: ${NAS_MOUNT},mp=/bills,ro=1" >> "$LXC_CONF"
+    info "NAS bind mount 已添加到 LXC 配置（只读）"
 else
     info "NAS bind mount 已存在"
+fi
+
+# 数据库持久化目录（PVE 宿主持久盘，容器重建不丢数据）
+mkdir -p "${PVE_DATA_DIR}"
+if ! grep -q "^mp1:" "$LXC_CONF" 2>/dev/null; then
+    echo "mp1: ${PVE_DATA_DIR},mp=/opt/autozd/data" >> "$LXC_CONF"
+    info "数据持久化目录已添加: ${PVE_DATA_DIR} → /opt/autozd/data"
+else
+    info "数据持久化目录已存在"
 fi
 
 info "启动容器 ${CT_ID}..."
@@ -170,75 +183,67 @@ fi
 info "容器运行中"
 
 # ============================================================
-echo -e "\n${BOLD}[阶段 6/7] 容器内安装 Docker${NC}"
-
-pct exec "$CT_ID" -- bash -c "
-    set -e
-    if command -v docker &>/dev/null; then
-        echo 'Docker 已安装'
-        exit 0
-    fi
-    apt-get update -qq
-    apt-get install -y -qq curl ca-certificates
-    curl -fsSL https://get.docker.com | bash
-    apt-get install -y -qq docker-compose-plugin
-    echo 'Docker 安装完成'
-"
-
-pct exec "$CT_ID" -- apt-get install -y -qq curl
-info "Docker 安装完成"
-
-# ============================================================
-echo -e "\n${BOLD}[阶段 7/7] 部署项目${NC}"
+echo -e "\n${BOLD}[阶段 6/6] LXC 内安装应用${NC}"
 
 if [ -n "$PROJECT_REPO" ]; then
+    info "从 git clone 项目..."
+
+    # 先装 git 和 python3
     pct exec "$CT_ID" -- bash -c "
         set -e
-        apt-get install -y -qq git
-        if [ -d '$PROJECT_DIR' ]; then
-            cd '$PROJECT_DIR' && git pull
-        else
-            git clone '$PROJECT_REPO' '$PROJECT_DIR'
-        fi
+        apt-get update -qq
+        apt-get install -y -qq git python3 python3-pip python3-venv curl
     "
-    info "项目已从 git clone: ${PROJECT_REPO}"
+
+    if pct exec "$CT_ID" -- test -d "$PROJECT_DIR" 2>/dev/null; then
+        pct exec "$CT_ID" -- bash -c "cd '$PROJECT_DIR' && git pull"
+        info "项目已更新"
+    else
+        pct exec "$CT_ID" -- git clone "$PROJECT_REPO" "$PROJECT_DIR"
+        info "项目已克隆"
+    fi
 else
+    # 手动上传模式——只装基础环境
+    info "安装 Python 基础环境..."
+    pct exec "$CT_ID" -- bash -c "
+        set -e
+        apt-get update -qq
+        apt-get install -y -qq python3 python3-pip python3-venv curl
+    "
+    pct exec "$CT_ID" -- mkdir -p "$PROJECT_DIR"
+
     echo ""
     warn "========================================"
     warn "项目代码需要手动上传到 LXC 容器"
     warn "========================================"
     echo ""
     LXC_IP=$(pct exec "$CT_ID" -- hostname -I 2>/dev/null | awk '{print $1}')
-    echo "  # 在容器内创建目录"
-    echo "  pct exec ${CT_ID} -- mkdir -p ${PROJECT_DIR}"
-    echo ""
-    echo "  # 从 Windows 传到 LXC（替换 IP 为实际值）"
+    echo "  # 从 Windows SCP 到 LXC（替换 IP 为实际值）"
     echo "  scp -r C:\\Users\\K-ai\\autozd\\* root@${LXC_IP}:${PROJECT_DIR}/"
     echo ""
-    echo "  # 或传到 PVE 宿主后再 push 进 LXC"
-    echo "  pct push ${CT_ID} /path/to/autozd ${PROJECT_DIR}"
+    echo "  或从 PVE 宿主上传："
+    echo "  cd /path/to/autozd"
+    echo "  pct push ${CT_ID} . ${PROJECT_DIR}"
     echo ""
     prompt "项目文件已上传？(y/N): "; read -r input
     if [[ ! "$input" =~ ^[Yy]$ ]]; then
-        warn "部署中断，上传项目后执行："
-        echo "  pct exec ${CT_ID} -- bash ${PROJECT_DIR}/scripts/deploy-inside.sh"
+        warn "部署中断，执行以下命令继续："
+        echo "  pct exec ${CT_ID} -- bash ${PROJECT_DIR}/scripts/deploy-lxc.sh"
         exit 0
     fi
 fi
 
-# ---- 容器内构建并启动 ----
-info "构建 Docker 镜像并启动..."
+# ---- LXC 内一键部署 ----
+info "运行 LXC 内部署脚本..."
 pct exec "$CT_ID" -- bash -c "
     set -e
-    cd '${PROJECT_DIR}'
-
-    if [ ! -f .env ] && [ -f .env.example ]; then
-        cp .env.example .env
-        echo '已从 .env.example 创建 .env，请修改其中的密钥'
+    cd '$PROJECT_DIR'
+    if [ -f scripts/deploy-lxc.sh ]; then
+        bash scripts/deploy-lxc.sh
+    else
+        echo '[ERROR] scripts/deploy-lxc.sh 不存在'
+        exit 1
     fi
-
-    mkdir -p data output logs
-    docker compose up -d --build
 "
 
 # ---- 验证 ----
@@ -247,24 +252,23 @@ echo -e "${BOLD}  部署完成！${NC}"
 echo -e "${BOLD}============================================${NC}"
 
 LXC_IP=$(pct exec "$CT_ID" -- hostname -I 2>/dev/null | awk '{print $1}')
-CONTAINER_STATUS=$(pct exec "$CT_ID" -- docker ps --filter name=autozd --format '{{.Status}}' 2>/dev/null)
+SERVICE_STATUS=$(pct exec "$CT_ID" -- systemctl is-active autozd 2>/dev/null || echo "unknown")
 
 echo ""
 info "LXC 容器:   ${CT_NAME} (ID: ${CT_ID})"
 info "Web UI:     http://${LXC_IP}:8080"
-info "容器状态:   ${CONTAINER_STATUS:-检查中...}"
-
+info "服务状态:   ${SERVICE_STATUS}"
 echo ""
 echo -e "${BOLD}常用管理命令：${NC}"
-echo "  pct exec ${CT_ID} -- docker compose -f ${PROJECT_DIR}/docker-compose.yml ps"
-echo "  pct exec ${CT_ID} -- docker compose -f ${PROJECT_DIR}/docker-compose.yml logs -f"
-echo "  pct exec ${CT_ID} -- docker compose -f ${PROJECT_DIR}/docker-compose.yml exec autozd python main.py daily"
-echo "  pct exec ${CT_ID} -- docker compose -f ${PROJECT_DIR}/docker-compose.yml exec autozd bash"
-echo "  pct exec ${CT_ID} -- docker compose -f ${PROJECT_DIR}/docker-compose.yml restart"
+echo "  pct exec ${CT_ID} -- systemctl status autozd          # 服务状态"
+echo "  pct exec ${CT_ID} -- journalctl -u autozd -f          # 实时日志"
+echo "  pct exec ${CT_ID} -- systemctl restart autozd         # 重启"
+echo "  pct exec ${CT_ID} -- python3 ${PROJECT_DIR}/main.py daily   # 手动扫描"
+echo "  pct exec ${CT_ID} -- python3 ${PROJECT_DIR}/main.py monthly 2026-07   # 对账单"
 echo ""
 echo "---"
 echo -e "${YELLOW}⚠️  别忘了：${NC}"
-echo "  1. 修改 .env 中的 DEEPSEEK_API_KEY、飞书密钥"
-echo "  2. 确认 config/settings.yml 中的 bills_dir = /bills"
-echo "  3. 设置 PVE 宿主 crontab 定时扫描（可选）"
+echo "  1. 编辑 ${PROJECT_DIR}/.env 填入 DEEPSEEK_API_KEY 等密钥"
+echo "  2. 确认 ${PROJECT_DIR}/config/settings.yml 中 bills_dir = /bills"
+echo "  3. systemctl restart autozd 使配置生效"
 echo ""

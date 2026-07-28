@@ -20,6 +20,11 @@
         <input name="bills_dir" class="form-control" value="{{ s.paths.bills_dir }}">
         <small style="color: #95a5a6;">放JPG照片的文件夹路径，支持 D:\照片 或 \\server\share</small>
     </div>
+    <div class="form-group">
+        <label>数据库目录（重启后生效）</label>
+        <input name="data_dir" class="form-control" value="{{ s.paths.data_dir }}">
+        <small style="color: #e67e22;">⚠️ 修改后需重启服务生效：systemctl restart autozd</small>
+    </div>
 
     <h2 style="font-size: 16px; margin: 20px 0 12px;">公司信息</h2>
     <div class="form-group">

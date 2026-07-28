@@ -3,18 +3,43 @@
 管理状态: draft(草稿) / confirmed(已确认)
 """
 
-import sqlite3
+import logging, shutil, sqlite3
 from datetime import datetime
 from pathlib import Path
 
+logger = logging.getLogger(__name__)
 
 DB_DIR = Path(__file__).parent.parent / "data"
 DB_PATH = DB_DIR / "bills.db"
+_MIGRATED = False
+
+
+def _resolve_db_path() -> Path:
+    """获取数据库路径：优先 settings.yml 中的 data_dir，否则默认 data/"""
+    global _MIGRATED
+    try:
+        from src.config.loader import get_settings
+        cfg = get_settings()
+        data_dir = cfg.get("paths", {}).get("data_dir", "")
+        if not data_dir:
+            return DB_PATH
+        new_path = Path(data_dir) / "bills.db"
+        # 自动迁移：旧文件存在且新目录没有 → 拷贝过去
+        if not _MIGRATED and DB_PATH.exists() and not new_path.exists():
+            new_path.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(str(DB_PATH), str(new_path))
+            logger.info(f"📦 数据库已自动迁移: {DB_PATH} → {new_path}")
+            _MIGRATED = True
+        return new_path
+    except Exception:
+        pass
+    return DB_PATH
 
 
 def get_connection():
-    DB_DIR.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(str(DB_PATH))
+    db_path = _resolve_db_path()
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(str(db_path))
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA foreign_keys=ON")

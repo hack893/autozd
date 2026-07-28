@@ -44,6 +44,7 @@ def get_settings() -> dict:
         ("llm", "model"): ("AUTOZD_LLM_MODEL",),
         ("paths", "bills_dir"): ("AUTOZD_BILLS_DIR", "BILLS_DIR"),
         ("paths", "output_dir"): ("AUTOZD_OUTPUT_DIR", "OUTPUT_DIR"),
+        ("paths", "data_dir"): ("AUTOZD_DATA_DIR", "DATA_DIR"),
         ("feishu", "webhook_url"): ("AUTOZD_FEISHU_WEBHOOK", "FEISHU_WEBHOOK_URL"),
         ("feishu", "app", "app_id"): ("AUTOZD_FEISHU_APP_ID", "FEISHU_APP_ID"),
         ("feishu", "app", "app_secret"): ("AUTOZD_FEISHU_APP_SECRET", "FEISHU_APP_SECRET"),

@@ -24,6 +24,8 @@ def settings_page():
         s.setdefault("paths", {})
         if request.form.get("bills_dir"):
             s["paths"]["bills_dir"] = request.form.get("bills_dir")
+        if request.form.get("data_dir"):
+            s["paths"]["data_dir"] = request.form.get("data_dir")
         s.setdefault("feishu", {})
         s["feishu"]["webhook_url"] = request.form.get("webhook_url", "")
         s["feishu"]["app"] = s["feishu"].get("app", {})
